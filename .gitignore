@@ -38,3 +38,6 @@ windows/
 config.json
 .claude/settings.local.json
 /rthooks
+# Local runtime data: database, chapter text, book files and saved API keys.
+.data/
+backups/
