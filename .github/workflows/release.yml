@@ -204,7 +204,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
-      id-token: write
+      id-token: write # PyPI Trusted Publishing (OIDC) via gh-action-pypi-publish
 
     steps:
       - uses: actions/checkout@v7
