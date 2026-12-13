@@ -47,7 +47,7 @@ We are supporting 30 sources and 26 crawlers.
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://freewebnovel.com/" target="_blank">https://freewebnovel.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/freewebnovel.py" title="13 December 2026 01:53:31 PM UTC+0">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/freewebnovel.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
