@@ -54,6 +54,15 @@ The GitHub automation and contribution files.
 | `dependabot.yml` | Dependency update schedule. |
 | `contribs.json` | Contributor metadata used by project tooling. |
 
+## `colab/`
+
+The Colab notebook that runs the app in Google Colab and keeps the data in Google Drive.
+
+| File | Purpose |
+| --- | --- |
+| `colab/Eternal_Library.ipynb` | Installs, restores, starts, links and backs up the app in Colab; Cell 2 chooses between a GitHub clone and a repository ZIP from Drive. |
+| `colab/README.md` | How to use the notebook: the `SOURCE` switch, the `My Drive/Eternal Library/app/` ZIP folder and what a bundle holds. |
+
 ## `res/` and `installer/`
 
 | Path | Purpose |
