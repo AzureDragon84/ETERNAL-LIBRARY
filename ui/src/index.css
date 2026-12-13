@@ -1,0 +1,250 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+
+  --color-paper: #f7f2e8;
+  --color-paper-deep: #efe7d8;
+  --color-paper-soft: #fbf8f1;
+  --color-ink: #211d18;
+  --color-ink-soft: #5b5348;
+  --color-ink-faint: #6f665b;
+  --color-line: #ddd2bf;
+  --color-rust: #b04a2a;
+  --color-rust-deep: #8d3a21;
+  --color-sage: #5b6b50;
+  --color-sage-soft: #e5e9dd;
+}
+
+/*
+ * App themes override the paper tokens above. Tailwind utilities read the
+ * variables, so every bg-paper, text-ink, border-line and text-rust follows.
+ * Light is the default. Paper remains available as a choice.
+ */
+:root {
+  --theme-glow-rust: rgba(176, 74, 42, 0.06);
+  --theme-glow-sage: rgba(111, 127, 99, 0.08);
+  --theme-selection: #e7c9b8;
+}
+
+[data-theme="light"] {
+  --color-paper: #ffffff;
+  --color-paper-deep: #f1efea;
+  --color-paper-soft: #ffffff;
+  --color-ink: #171614;
+  --color-ink-soft: #5f5a52;
+  --color-ink-faint: #706c64;
+  --color-line: #e2ded6;
+  --color-rust: #a8441f;
+  --color-rust-deep: #8a3418;
+  --color-sage: #586a4a;
+  --color-sage-soft: #e8efe2;
+  --theme-glow-rust: rgba(168, 68, 31, 0.04);
+  --theme-glow-sage: rgba(95, 114, 82, 0.06);
+  --theme-selection: #e4ded2;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-paper: #171614;
+  --color-paper-deep: #211f1c;
+  --color-paper-soft: #1d1b18;
+  --color-ink: #ece5d8;
+  --color-ink-soft: #b8ad9c;
+  --color-ink-faint: #9c9283;
+  --color-line: #3b352e;
+  --color-rust: #d97a55;
+  --color-rust-deep: #e6a184;
+  --color-sage: #a3b294;
+  --color-sage-soft: #2f382b;
+  --theme-glow-rust: rgba(217, 122, 85, 0.05);
+  --theme-glow-sage: rgba(163, 178, 148, 0.04);
+  --theme-selection: #4a4034;
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--color-paper);
+    background-image:
+      radial-gradient(1200px 600px at 15% -10%, var(--theme-glow-rust), transparent 60%),
+      radial-gradient(900px 500px at 100% 105%, var(--theme-glow-sage), transparent 55%);
+    color: var(--color-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection {
+    background: var(--theme-selection);
+  }
+
+  button,
+  a,
+  input {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-rust);
+    outline-offset: 2px;
+  }
+}
+
+/* Chapter HTML comes from the crawler/translation pipeline, not JSX. */
+.reader-prose {
+  font-family: var(--reader-font-family, var(--font-serif));
+  font-size: var(--reader-font-size, 1.0625rem);
+  line-height: var(--reader-line-height, 1.85);
+  color: var(--color-ink);
+}
+
+.glossary-term {
+  border-bottom: 1px dotted var(--color-rust);
+  color: var(--color-rust-deep);
+  cursor: help;
+}
+
+/* Term colors off keeps the chosen term style but drops the highlight. */
+.term-colors-off .glossary-term {
+  border-bottom: 0;
+  color: inherit;
+}
+
+.term-style-semi-bold .glossary-term {
+  font-weight: 600;
+}
+
+.term-style-bold .glossary-term {
+  font-weight: 700;
+}
+
+.term-style-underline .glossary-term {
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+}
+
+.term-style-italic .glossary-term {
+  font-style: italic;
+}
+
+/* Reader themes override the app palette only inside the reader. */
+.reader-theme-white,
+.reader-theme-sepia,
+.reader-theme-night {
+  /* Plain text must follow the reader palette, not the app theme's body color. */
+  color: var(--color-ink);
+}
+
+.reader-theme-white {
+  color-scheme: light;
+  --theme-selection: #e4ded2;
+  --color-paper: #ffffff;
+  --color-paper-deep: #f1f1ef;
+  --color-paper-soft: #ffffff;
+  --color-ink: #171614;
+  --color-ink-soft: #5f5a52;
+  --color-ink-faint: #706c64;
+  --color-line: #e2e2df;
+  --color-rust: #a8441f;
+  --color-rust-deep: #8a3418;
+  --color-sage: #586a4a;
+  --color-sage-soft: #e8efe2;
+}
+
+.reader-theme-sepia {
+  color-scheme: light;
+  --theme-selection: #e2c9a8;
+  --color-paper: #f2e6d0;
+  --color-paper-deep: #e7d6b8;
+  --color-paper-soft: #f8efdf;
+  --color-ink: #3a2e21;
+  --color-ink-soft: #6b5a46;
+  --color-ink-faint: #75634d;
+  --color-line: #d6c3a3;
+  --color-rust: #a8582f;
+  --color-rust-deep: #8b4525;
+  --color-sage: #586547;
+  --color-sage-soft: #e2e3d2;
+}
+
+.reader-theme-night {
+  color-scheme: dark;
+  --color-paper: #1b1917;
+  --color-paper-deep: #2e2a25;
+  --color-paper-soft: #23201d;
+  --color-ink: #ece5d8;
+  --color-ink-soft: #b8ad9c;
+  --color-ink-faint: #9c9283;
+  --color-line: #3b352e;
+  --color-rust: #d97a55;
+  --color-rust-deep: #e6a184;
+  --color-sage: #a3b294;
+  --color-sage-soft: #2f382b;
+}
+
+.reader-theme-night ::selection {
+  background: #5b4a3a;
+}
+
+.reader-prose p {
+  margin: 0;
+}
+
+.reader-prose > * + * {
+  margin-top: 1.1em;
+}
+
+.reader-prose h1,
+.reader-prose h2,
+.reader-prose h3 {
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.reader-prose h1 {
+  font-size: 1.6em;
+}
+
+.reader-prose h2 {
+  font-size: 1.35em;
+}
+
+.reader-prose h3 {
+  font-size: 1.15em;
+}
+
+.reader-prose a {
+  color: var(--color-rust-deep);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.reader-prose blockquote {
+  border-left: 3px solid var(--color-line);
+  padding-left: 1rem;
+  color: var(--color-ink-soft);
+  font-style: italic;
+}
+
+.reader-prose ul {
+  list-style: disc;
+  padding-left: 1.4rem;
+}
+
+.reader-prose ol {
+  list-style: decimal;
+  padding-left: 1.4rem;
+}
+
+.reader-prose pre {
+  overflow-x: auto;
+}
+
+.reader-prose hr {
+  border-color: var(--color-line);
+}

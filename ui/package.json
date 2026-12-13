@@ -1,0 +1,40 @@
+{
+  "name": "lncrawl-ui-next",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "build:web": "npm run build && node scripts/sync-web.mjs",
+    "typecheck": "tsc --noEmit",
+    "gen:api": "node scripts/gen-api-types.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/lexend": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/opendyslexic": "^5.3.1",
+    "@fontsource/roboto": "^5.3.1",
+    "@tanstack/react-query": "^5.62.0",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.468.0",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "react-router-dom": "^7.1.0",
+    "sonner": "^1.7.0",
+    "tailwind-merge": "^2.6.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.10.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "openapi-typescript": "^7.4.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "~5.7.2",
+    "vite": "^6.0.0"
+  }
+}

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" content="#ffffff" />
+    <link rel="icon" type="image/svg+xml" href="/lncrawl.svg" />
+    <link rel="apple-touch-icon" href="/lncrawl.svg" />
+    <link rel="manifest" href="/manifest.webmanifest" crossorigin="use-credentials" />
+    <title>Eternal Library</title>
+    <script>
+      // Set the saved app theme before the bundle and CSS paint, so a dark
+      // reload never flashes the wrong background.
+      (function () {
+        var colors = { paper: "#f7f2e8", light: "#ffffff", dark: "#171614" };
+        var theme = "light";
+        try {
+          var stored = window.localStorage.getItem("lncrawl.ui.theme");
+          if (stored === "light" || stored === "paper" || stored === "dark") theme = stored;
+        } catch (error) {
+          // A blocked localStorage keeps the light default.
+        }
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.style.colorScheme = theme === "dark" ? "dark" : "light";
+        var meta = document.querySelector('meta[name="theme-color"]');
+        if (meta) meta.setAttribute("content", colors[theme]);
+      })();
+    </script>
+    <script>
+      // Desktop handoff: store the fragment token before the bundle is
+      // requested, then strip it so later subresource requests cannot leak it.
+      (function () {
+        try {
+          var url = new URL(window.location.href);
+          var token = new URLSearchParams(url.hash.slice(1)).get("token");
+          if (!token) return;
+          window.localStorage.setItem("lncrawl_token", token);
+          window.localStorage.setItem("lncrawl.ui.token", token);
+          window.history.replaceState(null, "", url.pathname + url.search);
+        } catch (error) {
+          // A blocked localStorage leaves the app on the login screen.
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <!-- Unregister the pre-cutover worker and drop its stale precache. -->
+    <script>
+      if ("serviceWorker" in navigator) {
+        navigator.serviceWorker.getRegistrations().then(function (registrations) {
+          registrations.forEach(function (registration) {
+            registration.unregister();
+          });
+        });
+        if (window.caches) {
+          caches.keys().then(function (keys) {
+            keys.forEach(function (key) {
+              caches.delete(key);
+            });
+          });
+        }
+      }
+    </script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

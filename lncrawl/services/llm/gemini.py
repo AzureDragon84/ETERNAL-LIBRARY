@@ -1,0 +1,237 @@
+"""Gemini through the native `generateContent` endpoint.
+
+The key travels in `x-goog-api-key`, not as a Bearer token: the
+OpenAI-compatible layer rejects `AQ.`-prefixed keys, while the native endpoint
+accepts both `AQ.` and `AIza…` keys.
+
+Only the system instruction, the user text and the generation config are sent.
+Usage comes from `usageMetadata`, so the ledger later records real tokens rather
+than the local estimate.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any, Dict, Optional
+
+import httpx
+
+from .models import get as get_model
+
+BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
+
+
+class LLMError(Exception):
+    """Base class for provider failures."""
+
+
+class AuthError(LLMError):
+    """The key is missing, invalid, or not allowed to use the model."""
+
+
+class ModelError(LLMError):
+    """The model does not exist or this key cannot use it."""
+
+
+class RequestError(LLMError):
+    """The provider rejected the request; retrying it cannot help."""
+
+
+class QuotaError(LLMError):
+    """The project is out of quota; try another unit or wait."""
+
+    def __init__(self, message: str, retry_after: float = 60.0) -> None:
+        super().__init__(message)
+        self.retry_after = max(1.0, float(retry_after))
+
+
+class ProviderError(LLMError):
+    """A transient provider/model failure."""
+
+
+class RateLimitedError(LLMError):
+    """Every project is rate capped for longer than the caller will wait.
+
+    Raised instead of sleeping: a chapter translation that would sit out a
+    per-minute window is better reported to the reader, who can press the
+    button again, than left at 0% for minutes.
+    """
+
+
+@dataclass
+class ChatResult:
+    text: str
+    model: str
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    thought_tokens: int = 0
+    finish_reason: str = ""
+
+
+def endpoint(model: str, base_url: str = BASE_URL) -> str:
+    return f"{base_url.rstrip('/')}/models/{model}:generateContent"
+
+
+def payload_for(
+    model: str,
+    system: str,
+    prompt: str,
+    *,
+    max_tokens: int = 16000,
+    temperature: float = 0.3,
+    thinking_budget: Optional[int] = None,
+) -> Dict[str, Any]:
+    """The exact request body, split out so it can be checked offline."""
+    generation: Dict[str, Any] = {
+        "temperature": float(temperature),
+        "maxOutputTokens": int(max_tokens),
+    }
+    spec = get_model(model)
+    if thinking_budget is None and spec is not None and spec.thinking and spec.thinking_budget_zero:
+        # Translation and summaries do not need hidden reasoning; without this the
+        # thinking tokens count against TPM and produce nothing usable. Some models
+        # reject a zero budget, so they opt out and keep the provider default.
+        thinking_budget = 0
+    if thinking_budget is not None:
+        generation["thinkingConfig"] = {"thinkingBudget": int(thinking_budget)}
+
+    payload: Dict[str, Any] = {
+        "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+        "generationConfig": generation,
+    }
+    if (system or "").strip():
+        payload["systemInstruction"] = {"parts": [{"text": system}]}
+    return payload
+
+
+def _error_message(response: httpx.Response) -> str:
+    try:
+        body = response.json()
+    except Exception:
+        return response.text[:200]
+    error = body.get("error") or {}
+    message = str(error.get("message") or "").strip()
+    status = str(error.get("status") or "").strip()
+    if message and status:
+        return f"{message} ({status})"
+    return message or response.text[:200]
+
+
+def _retry_after(response: httpx.Response) -> float:
+    raw = response.headers.get("retry-after", "").strip()
+    if raw:
+        try:
+            return float(raw)
+        except ValueError:
+            pass
+    try:
+        body = response.json()
+        details = body.get("error", {}).get("details", []) or []
+        for item in details:
+            delay = item.get("retryDelay") if isinstance(item, dict) else None
+            if isinstance(delay, str) and delay.endswith("s"):
+                try:
+                    return float(delay[:-1])
+                except ValueError:
+                    pass
+    except Exception:
+        pass
+    return 60.0
+
+
+def generate(
+    key: str,
+    model: str,
+    system: str,
+    prompt: str,
+    *,
+    max_tokens: int = 16000,
+    temperature: float = 0.3,
+    timeout: float = 900.0,
+    thinking_budget: Optional[int] = None,
+    base_url: str = BASE_URL,
+    transport: Optional[httpx.BaseTransport] = None,
+) -> ChatResult:
+    if not key:
+        raise AuthError("No API key")
+
+    try:
+        with httpx.Client(
+            timeout=httpx.Timeout(timeout, connect=30.0), transport=transport
+        ) as client:
+            response = client.post(
+                endpoint(model, base_url),
+                json=payload_for(
+                    model,
+                    system,
+                    prompt,
+                    max_tokens=max_tokens,
+                    temperature=temperature,
+                    thinking_budget=thinking_budget,
+                ),
+                headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            )
+    except httpx.TimeoutException as error:
+        raise ProviderError(f"Timed out after {timeout:.0f}s") from error
+    except httpx.HTTPError as error:
+        raise ProviderError(f"Connection failed: {error}") from error
+
+    if response.status_code in (401, 403):
+        raise AuthError(f"Key rejected ({response.status_code}): {_error_message(response)}")
+    if response.status_code == 404:
+        raise ModelError(f"Model {model!r} is not available: {_error_message(response)}")
+    if response.status_code == 429:
+        raise QuotaError("Quota exhausted", _retry_after(response))
+    if response.status_code >= 500:
+        raise ProviderError(f"Provider error {response.status_code}: {_error_message(response)}")
+    if response.status_code >= 400:
+        message = _error_message(response)
+        low = message.lower()
+        if "api key" in low or "api_key" in low or "unauthenticated" in low:
+            raise AuthError(message or f"Key rejected ({response.status_code})")
+        if "not found" in low or "not supported" in low:
+            raise ModelError(message)
+        raise RequestError(message or f"Request rejected ({response.status_code})")
+
+    try:
+        body = response.json()
+    except Exception as error:
+        raise ProviderError("Malformed provider response") from error
+
+    candidates = body.get("candidates") or []
+    candidate = candidates[0] if candidates else {}
+    parts = (candidate.get("content") or {}).get("parts") or []
+    text = "".join(
+        str(part.get("text") or "")
+        for part in parts
+        if isinstance(part, dict) and not part.get("thought")
+    ).strip()
+    finish = str(candidate.get("finishReason") or "")
+    if not text:
+        block = str((body.get("promptFeedback") or {}).get("blockReason") or "")
+        reason = block or finish or "empty response"
+        if block or finish in ("SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST"):
+            raise RequestError(f"No text returned (blocked: {reason})")
+        raise ProviderError(f"No text returned ({reason})")
+
+    usage = body.get("usageMetadata") or {}
+    prompt_tokens = int(usage.get("promptTokenCount") or 0)
+    completion_tokens = int(usage.get("candidatesTokenCount") or 0)
+    thought_tokens = int(usage.get("thoughtsTokenCount") or 0)
+    total_tokens = int(
+        usage.get("totalTokenCount") or prompt_tokens + completion_tokens + thought_tokens
+    )
+    return ChatResult(
+        text=text,
+        model=str(body.get("modelVersion") or model),
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=total_tokens,
+        thought_tokens=thought_tokens,
+        finish_reason=finish,
+    )
+
+
+def estimate_tokens(text: str) -> int:
+    return max(1, len(text) // 4)

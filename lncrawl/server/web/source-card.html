@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Source card preview</title>
+    <style>
+      :root {
+        --paper: #f7f2e8;
+        --paper-soft: #fbf8f1;
+        --ink: #211d18;
+        --ink-soft: #5b5348;
+        --ink-faint: #8a8072;
+        --line: #ddd2bf;
+        --rust: #b04a2a;
+        --rust-deep: #8d3a21;
+        --sage: #6f7f63;
+        --sage-soft: #e5e9dd;
+      }
+
+      * { box-sizing: border-box; }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--ink);
+        font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        background-color: var(--paper);
+        background-image:
+          radial-gradient(1200px 600px at 15% -10%, rgba(176, 74, 42, 0.06), transparent 60%),
+          radial-gradient(900px 500px at 100% 105%, rgba(111, 127, 99, 0.08), transparent 55%);
+      }
+
+      main {
+        width: min(780px, calc(100% - 48px));
+        margin: 44px auto;
+      }
+
+      .eyebrow {
+        margin: 0;
+        color: var(--rust);
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.22em;
+        text-transform: uppercase;
+      }
+
+      h1 {
+        margin: 12px 0 0;
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+        font-size: 34px;
+        font-weight: 500;
+        letter-spacing: -0.02em;
+      }
+
+      .intro {
+        max-width: 620px;
+        margin: 10px 0 0;
+        color: var(--ink-soft);
+        font-size: 13px;
+        line-height: 1.6;
+      }
+
+      .legend {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin: 24px 0 12px;
+        color: var(--ink-faint);
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .legend-label { margin-right: 4px; }
+
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        background: rgba(251, 248, 241, 0.74);
+        padding: 20px;
+      }
+
+      .card + .card { margin-top: 12px; }
+
+      .card-head {
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .domain {
+        min-width: 0;
+        margin: 0;
+        overflow: hidden;
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+        font-size: 24px;
+        font-weight: 500;
+        line-height: 1.1;
+        letter-spacing: -0.02em;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .actions {
+        display: flex;
+        flex: 0 0 auto;
+        align-items: center;
+        gap: 8px;
+      }
+
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        padding: 4px 9px;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        line-height: 1;
+        text-transform: uppercase;
+      }
+
+      .status svg { width: 13px; height: 13px; }
+
+      .active {
+        border-color: rgba(111, 127, 99, 0.3);
+        background: var(--sage-soft);
+        color: var(--sage);
+      }
+
+      .disabled {
+        border-color: rgba(176, 74, 42, 0.25);
+        background: rgba(176, 74, 42, 0.1);
+        color: var(--rust-deep);
+      }
+
+      .visit {
+        display: inline-flex;
+        width: 32px;
+        height: 32px;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        background: var(--paper-soft);
+        color: var(--ink-soft);
+      }
+
+      .visit svg { width: 16px; height: 16px; }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        margin-top: 12px;
+        color: var(--ink-soft);
+        font-size: 12px;
+        line-height: 1.4;
+      }
+
+      .meta strong {
+        color: var(--ink);
+        font-weight: 500;
+      }
+
+      .sep { color: var(--line); }
+
+      .footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-top: 18px;
+        border-top: 1px solid rgba(221, 210, 191, 0.7);
+        padding-top: 12px;
+        color: var(--ink-soft);
+        font-size: 12px;
+      }
+
+      .footer svg { width: 14px; height: 14px; color: var(--ink-faint); }
+
+      .caption {
+        margin: 16px 0 0;
+        color: var(--ink-faint);
+        font-size: 10px;
+        line-height: 1.5;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <p class="eyebrow">Sources / preview</p>
+      <h1>Source card</h1>
+      <p class="intro">
+        Icon-only site action and single-line catalogue metadata. The app still uses the
+        three-column stats block; this is only a layout preview.
+      </p>
+
+      <div class="legend">
+        <span class="legend-label">Status</span>
+        <span class="status active">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="m8.5 12.5 2.2 2.2 4.8-5.1"></path>
+          </svg>
+          Active
+        </span>
+        <span class="status disabled">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="m9 9 6 6m0-6-6 6"></path>
+          </svg>
+          Disabled
+        </span>
+      </div>
+
+      <article class="card">
+        <div class="card-head">
+          <h2 class="domain">novelbuddy.me</h2>
+          <div class="actions">
+            <span class="status active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="m8.5 12.5 2.2 2.2 4.8-5.1"></path>
+              </svg>
+              Active
+            </span>
+            <span class="visit" title="Visit novelbuddy.me" aria-label="Visit novelbuddy.me">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7"></path>
+                <path d="M8 7h9v9"></path>
+              </svg>
+            </span>
+          </div>
+        </div>
+
+        <div class="meta">
+          <strong>English</strong>
+          <span class="sep">·</span>
+          <span>4/s</span>
+          <span class="sep">·</span>
+          <span>1 novel</span>
+        </div>
+
+        <div class="footer">
+          <span>Show details</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </div>
+      </article>
+
+      <article class="card">
+        <div class="card-head">
+          <h2 class="domain">69shuba.com</h2>
+          <div class="actions">
+            <span class="status active">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="m8.5 12.5 2.2 2.2 4.8-5.1"></path>
+              </svg>
+              Active
+            </span>
+            <span class="visit" title="Visit 69shuba.com" aria-label="Visit 69shuba.com">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M7 17 17 7"></path>
+                <path d="M8 7h9v9"></path>
+              </svg>
+            </span>
+          </div>
+        </div>
+
+        <div class="meta">
+          <strong>Chinese</strong>
+          <span class="sep">·</span>
+          <span>20/s</span>
+          <span class="sep">·</span>
+          <span>0 novels</span>
+        </div>
+
+        <div class="footer">
+          <span>Show details</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </div>
+      </article>
+
+      <p class="caption">
+        Proposed metadata order: language · current rate · catalogue count. No app change has
+        been made to the stats block.
+      </p>
+    </main>
+  </body>
+</html>
