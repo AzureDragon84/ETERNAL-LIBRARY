@@ -271,5 +271,38 @@ class DataBundleTest(unittest.TestCase):
             self.assertNotIn("admin_password", restored_config["app"])
             self.assertNotIn("token_secret", restored_config["server"])
 
+class StaleWalTest(unittest.TestCase):
+    """A WAL left by the last session must not reach the restored database."""
+
+    def test_unpack_removes_the_old_wal(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            source = root / "source"
+            source.mkdir()
+            make_db(source / "sqlite.db", "Book", 2)
+            bundle = root / "bundle.zip"
+            result = run_script(DATA_SCRIPT, "pack", "--data", source, "--out", bundle)
+            self.assertEqual(result.returncode, 0, result.stderr)
+
+            target = root / "target"
+            target.mkdir()
+            make_db(target / "sqlite.db", "Old", 0)
+            # A killed session leaves these behind, and SQLite replays a WAL
+            # without checking which database it belongs to.
+            (target / "sqlite.db-wal").write_bytes(b"leftover")
+            (target / "sqlite.db-shm").write_bytes(b"leftover")
+
+            result = run_script(
+                DATA_SCRIPT, "unpack", bundle, "--data", target, "--no-backup", "--force"
+            )
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertFalse((target / "sqlite.db-wal").exists())
+            self.assertFalse((target / "sqlite.db-shm").exists())
+            with sqlite3.connect(target / "sqlite.db") as connection:
+                self.assertEqual(
+                    connection.execute("SELECT COUNT(*) FROM chapters").fetchone()[0], 2
+                )
+
+
 if __name__ == "__main__":
     unittest.main()

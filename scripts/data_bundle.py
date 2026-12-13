@@ -520,6 +520,10 @@ def unpack(
             backup_dir = _backup_current(data_dir)
             if backup_dir:
                 print(f"backup: {backup_dir}")
+        # A WAL left by the last session belongs to the old database. SQLite replays
+        # it without a check, so it would add or change rows in the restored file.
+        for suffix in ("-wal", "-shm"):
+            (data_dir / f"{DB_NAME}{suffix}").unlink(missing_ok=True)
         os.replace(staging / DB_NAME, data_dir / DB_NAME)
         if incoming_config.is_file():
             os.replace(incoming_config, data_dir / CONFIG_NAME)
