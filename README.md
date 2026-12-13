@@ -105,15 +105,15 @@ $ lncrawl -h
 Usage: lncrawl [OPTIONS] COMMAND [ARGS]...                                     
                                                                                 
 ╭─ Options ────────────────────────────────────────────────────────────────────╮
-│ --verbose             -l            Log levels: -l = warn, -ll = info, -lll  │
-│                                     = debug                                  │
-│ --config              -c      PATH  Config file                              │
-│ --install-completion                Install completion for the current       │
-│                                     shell.                                   │
-│ --show-completion                   Show completion for the current shell,   │
-│                                     to copy it or customize the              │
-│                                     installation.                            │
-│ --help                -h            Show this message and exit.              │
+│ --verbose             -l              Log levels: -l = warn, -ll = info,     │
+│                                       -lll = debug                           │
+│ --config              -c      <path>  Config file                            │
+│ --install-completion          <bool>  Install completion for the current     │
+│                                       shell.                                 │
+│ --show-completion             <bool>  Show completion for the current shell, │
+│                                       to copy it or customize the            │
+│                                       installation.                          │
+│ --help                -h      <bool>  Show this message and exit.            │
 ╰──────────────────────────────────────────────────────────────────────────────╯
 ╭─ Commands ───────────────────────────────────────────────────────────────────╮
 │ app      Launches the web application.                                       │

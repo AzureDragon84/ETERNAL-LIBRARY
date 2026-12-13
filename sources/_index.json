@@ -1,5 +1,5 @@
 {
-  "v": 1796831481,
+  "v": 1797171420,
   "app": {
     "windows": "https://go.bitanon.dev/lncrawl-windows",
     "linux": "https://go.bitanon.dev/lncrawl-linux",
@@ -25,6 +25,7 @@
     "https://readnovelfull.com/": "b2c77d2e9de9270e05fd80bc6fafc8f4",
     "https://sonicmtl.com/": "1923c3044c9bf0f77e7535bf2709bbab",
     "https://trxs.cc/": "d9638d761228f9620f622cea555a1f8b",
+    "https://uukanshu.cc/": "920ccdd8230981aeb621f6d3cc5c2551",
     "https://wtr-lab.com/": "3959541b769a379cac11be325f583b2a",
     "https://www.69shuba.com/": "3d2d575996fc57d75742cfc78a8c4ae3",
     "https://www.bqg941.xyz/": "f7331149018deb9777f459f2d2cd674a",
@@ -41,7 +42,7 @@
   },
   "crawlers": {
     "0280d2ad55af148cebbcc23b01f76501": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "adee5c5f039c86df00f12e9b49b2baf6",
       "file_path": "sources/en/novelfull.py",
       "language": "en",
@@ -61,7 +62,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/novelfull.py"
     },
     "060850d5752549642e6f723f7b03bb85": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "fab2fc97d4e24e74ec86b3ced4f6d5c5",
       "file_path": "sources/en/freewebnovel.py",
       "language": "en",
@@ -79,7 +80,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/freewebnovel.py"
     },
     "1923c3044c9bf0f77e7535bf2709bbab": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "34c31e3a30c8db554030aca52f68feb9",
       "file_path": "sources/en/sonicmtl.py",
       "language": "en",
@@ -98,7 +99,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/sonicmtl.py"
     },
     "30de658a792c6660925500d64c6b32af": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "a3de8df65814699577fa3d5a970e40e0",
       "file_path": "sources/en/novelphoenix.py",
       "language": "en",
@@ -116,7 +117,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/novelphoenix.py"
     },
     "3959541b769a379cac11be325f583b2a": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "eba80ce565f166af9367ac1ab0bcfa0c",
       "file_path": "sources/en/wtrlab.py",
       "language": "en",
@@ -134,7 +135,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/wtrlab.py"
     },
     "3d2d575996fc57d75742cfc78a8c4ae3": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "565b31358099d958846844d8e6f20203",
       "file_path": "sources/zh/69shuba.py",
       "language": "zh",
@@ -152,7 +153,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/69shuba.py"
     },
     "4f505623c330fb57ed143b033d0ca01a": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "86b76bc2ec48928523b9268d6d837c9d",
       "file_path": "sources/en/fenrirealm.py",
       "language": "en",
@@ -170,7 +171,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/fenrirealm.py"
     },
     "612bf43dcf79faea5f31b4bcef0daefe": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "a48e86e1456f92577a5d34f50e3ea564",
       "file_path": "sources/en/libread_com.py",
       "language": "en",
@@ -188,7 +189,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/libread_com.py"
     },
     "70e5c69ad6a634604d43e2cd29e36d65": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "fec9e34df1de25c056d9d169d044f2fe",
       "file_path": "sources/zh/powanjuan.py",
       "language": "zh",
@@ -206,7 +207,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/powanjuan.py"
     },
     "78b48929359c98fcc390c70e1df40718": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "f96771683c49e08c2c1971ee7783495a",
       "file_path": "sources/zh/ddxsss.py",
       "language": "zh",
@@ -224,7 +225,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/ddxsss.py"
     },
     "8fa5bb4014a0aaab31786ac2dbbc333c": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "e8dfe531c893f1ebfee0a635a63e5fbd",
       "file_path": "sources/en/bednovel.py",
       "language": "en",
@@ -241,8 +242,26 @@
       ],
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/bednovel.py"
     },
+    "920ccdd8230981aeb621f6d3cc5c2551": {
+      "version": 1797170011,
+      "md5": "2a3cf1f25d4ee4d98db6102b1d66de08",
+      "file_path": "sources/zh/uukanshu.py",
+      "language": "zh",
+      "has_manga": false,
+      "can_login": false,
+      "can_search": false,
+      "has_mtl": false,
+      "request_rate_limit": 3.0,
+      "total_commits": 1,
+      "contributors": [],
+      "id": "920ccdd8230981aeb621f6d3cc5c2551",
+      "base_urls": [
+        "https://uukanshu.cc/"
+      ],
+      "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/uukanshu.py"
+    },
     "948db6c03f5b64b95936291975ad0a44": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "8903d73226a631aa00e4ec8f1d7b44c3",
       "file_path": "sources/en/wuxiaspot.py",
       "language": "en",
@@ -260,7 +279,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/wuxiaspot.py"
     },
     "9561365f9a5c114f1be21c456ef9ff8e": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "8c0eb64da997d5c113306ba984ac1242",
       "file_path": "sources/zh/piaotia.py",
       "language": "zh",
@@ -278,7 +297,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/piaotia.py"
     },
     "98febb53ce66264b8a06f4f372c71d40": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "a1e30536f141007a7fb2db5a436211cb",
       "file_path": "sources/en/allnovelfull.py",
       "language": "en",
@@ -296,7 +315,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/allnovelfull.py"
     },
     "9c2af34c302d110c6d06fa9e7db71f11": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "87c231a772e517fef4e6f42025fa630d",
       "file_path": "sources/en/novelfullin.py",
       "language": "en",
@@ -314,7 +333,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/novelfullin.py"
     },
     "a2b914d92f26e020ea1ad327257502df": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "69f01b287cf8400fd7bbbe0aff1382f4",
       "file_path": "sources/en/mvlempyr.py",
       "language": "en",
@@ -332,7 +351,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/mvlempyr.py"
     },
     "ac58f2f9c01e3a844372f0ab4ff75244": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "b6fbbdff08399457e675c8778381333e",
       "file_path": "sources/en/fanmtl.py",
       "language": "en",
@@ -350,7 +369,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/fanmtl.py"
     },
     "b2c77d2e9de9270e05fd80bc6fafc8f4": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "3126799b18dccdcac98c7dea90359bc9",
       "file_path": "sources/en/readnovelfull.py",
       "language": "en",
@@ -368,7 +387,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/readnovelfull.py"
     },
     "c0a3610807e73628eb7808e2fb29c820": {
-      "version": 1796550105,
+      "version": 1797170011,
       "md5": "c906b4c10ea24e77331ee6434a0b0771",
       "file_path": "sources/en/novelbuddy.py",
       "language": "en",
@@ -377,7 +396,7 @@
       "can_search": true,
       "has_mtl": true,
       "request_rate_limit": 4.0,
-      "total_commits": 2,
+      "total_commits": 1,
       "contributors": [],
       "id": "c0a3610807e73628eb7808e2fb29c820",
       "base_urls": [
@@ -386,7 +405,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/novelbuddy.py"
     },
     "cbb7a70d622bdffa28b6c9c7fd6275f5": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "4eed87dc4b6759d9cd2dbde395a43717",
       "file_path": "sources/zh/ixdzs.py",
       "language": "zh",
@@ -405,7 +424,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/ixdzs.py"
     },
     "ce0d07f5437c799e095e7b3cddce6be3": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "9b8dcea4de3d9a0af38bbcc5ac0dd11c",
       "file_path": "sources/zh/novel543.py",
       "language": "zh",
@@ -423,7 +442,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/novel543.py"
     },
     "d8ed056fd221ba852f089f6af8ba8082": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "722775d3c5e9bb7fbe889fb9bcaed18f",
       "file_path": "sources/en/novelrare.py",
       "language": "en",
@@ -441,7 +460,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/novelrare.py"
     },
     "d9638d761228f9620f622cea555a1f8b": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "a5924fb3ddaea028c2d98b3b35171d32",
       "file_path": "sources/zh/trxs.py",
       "language": "zh",
@@ -459,7 +478,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/trxs.py"
     },
     "ef87f7a0cd90061014f7b9895a89969b": {
-      "version": 1796226158,
+      "version": 1797170011,
       "md5": "65e8c96eebd12c86d7b37ae03e0e0c56",
       "file_path": "sources/en/wuxiabox.py",
       "language": "en",
@@ -477,7 +496,7 @@
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/wuxiabox.py"
     },
     "f7331149018deb9777f459f2d2cd674a": {
-      "version": 1796794875,
+      "version": 1797170011,
       "md5": "55f9a98deb27142da90d3b862024f169",
       "file_path": "sources/zh/bqg941.py",
       "language": "zh",
