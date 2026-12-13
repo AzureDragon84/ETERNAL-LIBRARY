@@ -10,7 +10,7 @@ on:
         default: false
   push:
     branches:
-      - master
+      - main
       - dev
     paths:
       - "lncrawl/**"
@@ -20,6 +20,7 @@ on:
       - ".github/workflows/lint.yml"
   pull_request:
     branches:
+      - main
       - dev
     paths:
       - "lncrawl/**"
