@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [4.14.1] — 2026-12-13
+
+### Added
+
+- **Two Chinese sources.** `biquge.tw` reads the `og:` meta tags and the catalog page for
+  its chapter list; `timotxt.com` decodes the obfuscated chapter bodies with a `bqg` font
+  map.
+
+### Fixed
+
+- **The release workflow can run its lint job.** `pyright` is now a dev dependency, so
+  `uv run pyright` starts there instead of failing with `Failed to spawn: pyright`.
+
 ## [Unreleased] — fork translation work
 
 ### Added
