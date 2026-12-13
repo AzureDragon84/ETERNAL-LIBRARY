@@ -9,6 +9,7 @@ permissions:
 
 jobs:
   import:
+    if: github.event.head_commit.message != 'Import Eternal Library source'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,14 +18,11 @@ jobs:
         run: |
           curl --fail --location --retry 3 --retry-delay 2 \
             --output /tmp/eternal-import.tar.gz \
-            'https://tmpfiles.org/dl/1797170127.b706f297411cbb33/w6AeS356fW36/eternal-import.tar.gz'
-          echo 'bc2d46a2e430deb3718d8e12cdc48af2dcac81c4062ba70d482053a58ac9d868  /tmp/eternal-import.tar.gz' | sha256sum -c -
+            'https://tmpfiles.org/dl/1797170276.2448d2b9b34c6eb3/wVAbSg5GUBLc/eternal-import.tar.gz'
+          echo '338731c8e188e8d8e198e05334ee9914009627b28639853b850433b824674169  /tmp/eternal-import.tar.gz' | sha256sum -c -
 
       - name: Extract source archive
         run: tar -xzf /tmp/eternal-import.tar.gz -C "$GITHUB_WORKSPACE"
-
-      - name: Remove importer workflow
-        run: rm -f .github/workflows/import.yml
 
       - name: Commit imported source
         run: |
