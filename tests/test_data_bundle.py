@@ -16,6 +16,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_SCRIPT = ROOT / "scripts" / "data_bundle.py"
