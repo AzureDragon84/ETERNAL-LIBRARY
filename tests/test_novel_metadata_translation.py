@@ -161,9 +161,7 @@ class MetadataRefreshQueueTest(unittest.TestCase):
             )
         )
         try:
-            CrawlerService()._queue_metadata_refresh(
-                "USER1", SimpleNamespace(id="NOVEL1")
-            )
+            CrawlerService()._queue_metadata_refresh("USER1", SimpleNamespace(id="NOVEL1"))
         finally:
             for name, value in restore.items():
                 if value is _MISSING:

@@ -507,7 +507,5 @@ class CoverageService:
     def require(self, chapter_ids: Sequence[str], language: Optional[str] = None) -> str:
         return require_translation(chapter_ids, language)
 
-    def require_summary(
-        self, chapter_ids: Sequence[str], language: Optional[str] = None
-    ) -> str:
+    def require_summary(self, chapter_ids: Sequence[str], language: Optional[str] = None) -> str:
         return require_summary(chapter_ids, language)

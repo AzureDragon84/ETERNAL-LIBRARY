@@ -240,9 +240,7 @@ def _read_manifest(archive: zipfile.ZipFile) -> dict:
     if manifest.get("format") != FORMAT:
         raise BundleError(f"unknown bundle format: {manifest.get('format')!r}")
     if manifest.get("format_version") != FORMAT_VERSION:
-        raise BundleError(
-            f"unsupported bundle version: {manifest.get('format_version')!r}"
-        )
+        raise BundleError(f"unsupported bundle version: {manifest.get('format_version')!r}")
     return manifest
 
 
@@ -543,7 +541,9 @@ def unpack(
     return manifest
 
 
-def unpack_latest(drive_dir: Path, data_dir: Path, force: bool = False, backup: bool = True) -> dict:
+def unpack_latest(
+    drive_dir: Path, data_dir: Path, force: bool = False, backup: bool = True
+) -> dict:
     drive_dir = drive_dir.expanduser().resolve()
     metadata = drive_dir / "data-latest.json"
     if metadata.is_file():

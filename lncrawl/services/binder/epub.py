@@ -31,9 +31,7 @@ def _synopsis_html(text: Optional[str]) -> str:
     if _HTML_TAG.search(value):
         return value
     return "\n".join(
-        f"<p>{html_lib.escape(line.strip())}</p>"
-        for line in value.splitlines()
-        if line.strip()
+        f"<p>{html_lib.escape(line.strip())}</p>" for line in value.splitlines() if line.strip()
     )
 
 

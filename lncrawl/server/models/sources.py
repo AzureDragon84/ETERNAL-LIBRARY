@@ -103,6 +103,7 @@ class CrawlerTestRequest(BaseModel):
     url: str = Field(..., description="Novel URL to fetch with the crawler")
     content: str = Field(..., description="Crawler source code to test")
 
+
 class SourceDiagnosis(BaseModel):
     """Why a source is or is not working, as far as anything here knows.
 

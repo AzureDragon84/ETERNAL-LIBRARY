@@ -166,9 +166,7 @@ class GlossaryHandler(BaseHandler):
             if details_only:
                 # Cap before scanning the corpus: each candidate costs a full pass
                 # for its frequency, serials and contexts.
-                candidates = existing_candidates(
-                    pending_terms[:max_candidates], corpus, chapters
-                )
+                candidates = existing_candidates(pending_terms[:max_candidates], corpus, chapters)
             else:
                 # Saved and rejected terms must not spend candidate slots, so
                 # each build reviews the next highest-ranked new terms. Saved

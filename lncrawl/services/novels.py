@@ -513,9 +513,7 @@ class NovelService:
             else:
                 extra.pop("rejected", None)
 
-            reasons = glossary_service.rejection_reasons(
-                extra, rejected_set, rejected_reasons
-            )
+            reasons = glossary_service.rejection_reasons(extra, rejected_set, rejected_reasons)
             if reasons:
                 extra["rejections"] = reasons
             else:
@@ -681,8 +679,10 @@ class NovelService:
                     # A blank verdict clears the review of that term, like the app save.
                     review_updates[zh] = {"call": verdict, "reason": reason}
                 status = values.get("status", "").lower()
-                if status and status != "approved" and status not in (
-                    glossary_service.CSV_REJECTED_STATUSES
+                if (
+                    status
+                    and status != "approved"
+                    and status not in (glossary_service.CSV_REJECTED_STATUSES)
                 ):
                     warnings.append(f"{zh}: status {status!r} is not known, stored as approved")
                     status = "approved"
@@ -794,9 +794,7 @@ class NovelService:
                 old_review = {}
             # A CSV without review columns leaves `review_updates` empty, so the
             # stored review stays as it is.
-            new_review = glossary_service.merge_review(
-                old_review, review_updates, set(new_terms)
-            )
+            new_review = glossary_service.merge_review(old_review, review_updates, set(new_terms))
             review_updated = sum(
                 1
                 for zh in set(old_review) | set(new_review)
@@ -808,9 +806,7 @@ class NovelService:
             else:
                 extra.pop("review", None)
 
-            reasons = glossary_service.rejection_reasons(
-                extra, rejected, rejected_reasons
-            )
+            reasons = glossary_service.rejection_reasons(extra, rejected, rejected_reasons)
             if reasons:
                 extra["rejections"] = reasons
             else:
@@ -970,9 +966,7 @@ class NovelService:
             stored_review = extra.get("review")
             if not isinstance(stored_review, dict):
                 stored_review = {}
-            merged = glossary_service.merge_review(
-                stored_review, review, terms
-            )
+            merged = glossary_service.merge_review(stored_review, review, terms)
             if merged:
                 extra["review"] = merged
             else:
@@ -1145,9 +1139,7 @@ class NovelService:
             extra["rejections"] = glossary_service.rejection_reasons(
                 extra, rejected, {source: f"merged into {target}"}
             )
-            merges = {
-                str(key): str(value) for key, value in (extra.get("merges") or {}).items()
-            }
+            merges = {str(key): str(value) for key, value in (extra.get("merges") or {}).items()}
             merges[source] = target
 
             extra["versions"] = versions

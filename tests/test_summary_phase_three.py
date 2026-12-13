@@ -85,7 +85,16 @@ class SummaryPhaseThreeTest(unittest.TestCase):
         self._missing = object()
         self._restore = {
             name: ctx.__dict__.get(name, self._missing)
-            for name in ("db", "files", "config", "novels", "chapters", "summarizer", "volumes", "llm")
+            for name in (
+                "db",
+                "files",
+                "config",
+                "novels",
+                "chapters",
+                "summarizer",
+                "volumes",
+                "llm",
+            )
         }
         self.engine = create_engine("sqlite://")
         SQLModel.metadata.create_all(
@@ -113,15 +122,14 @@ class SummaryPhaseThreeTest(unittest.TestCase):
             target_language="en",
             summary_source="auto",
             summary_model="fake-summary-model",
-            summary_profiles=[
-                {"name": "detailed", "min_pct": 40, "max_pct": 45, "min_words": 120}
-            ],
+            summary_profiles=[{"name": "detailed", "min_pct": 40, "max_pct": 45, "min_words": 120}],
             summary_max_output_tokens=32000,
             request_token_budget=60000,
         )
         ctx.__dict__["db"] = type("TestDB", (), {"session": staticmethod(session)})()
         ctx.__dict__["files"] = self.files
         ctx.__dict__["config"] = SimpleNamespace(translator=self.translator)
+
         def list_glossaries(_novel_id, include_details=False):
             if include_details:
                 return {
@@ -198,7 +206,9 @@ class SummaryPhaseThreeTest(unittest.TestCase):
             chapter_title="Chapter 1",
             language="en",
         )
-        self.files.data["translated.en.zst"] = "<p>The Qingyun Sect gate opens in the morning mist.</p>"
+        self.files.data["translated.en.zst"] = (
+            "<p>The Qingyun Sect gate opens in the morning mist.</p>"
+        )
         # `read_source` uses the translator lookup result from the service stub.
         ctx.chapters.get_chapter_translation = lambda _chapter, _language: self.chapters.translation
         auto = source_text(self.chapter, "en")
@@ -324,13 +334,9 @@ class SummaryPhaseThreeTest(unittest.TestCase):
     def test_summary_staleness_rules(self) -> None:
         self.assertFalse(summary_is_stale({}, {"青云宗": 2}))
         self.assertFalse(summary_is_stale({"glossary_used": {}}, {"青云宗": 2}))
-        self.assertTrue(
-            summary_is_stale({"glossary_used": {"青云宗": 1}}, {"青云宗": 2})
-        )
+        self.assertTrue(summary_is_stale({"glossary_used": {"青云宗": 1}}, {"青云宗": 2}))
         # A summary that used only the merge survivor stays fresh.
-        self.assertFalse(
-            summary_is_stale({"glossary_used": {"青云": 1}}, {"青云": 1})
-        )
+        self.assertFalse(summary_is_stale({"glossary_used": {"青云": 1}}, {"青云": 1}))
         self.assertTrue(summary_is_stale({"glossary_used": {"青云宗": 1}}, {}))
         self.assertTrue(
             summary_is_stale(

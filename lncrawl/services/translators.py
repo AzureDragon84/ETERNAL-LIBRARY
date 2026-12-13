@@ -108,7 +108,7 @@ def _metadata_hash(novel: Novel) -> str:
 def _clean_short(value: str) -> str:
     """One-line translated metadata: no HTML, quotes or stray whitespace."""
     text = html_to_text(value or "").strip()
-    return " ".join(text.strip('"“”\'‘’').split())
+    return " ".join(text.strip("\"“”'‘’").split())
 
 
 class TranslationService:
@@ -180,9 +180,7 @@ class TranslationService:
 
         source = _source_code(novel)
         target_code = _code(target)
-        title = _clean_short(
-            self._text(novel.title, signal, source, target_code)
-        ) or novel.title
+        title = _clean_short(self._text(novel.title, signal, source, target_code)) or novel.title
         authors = (
             _clean_short(self._text(novel.authors or "", signal, source, target_code))
             if novel.authors
@@ -203,9 +201,7 @@ class TranslationService:
             tag = str(raw_tag).strip()
             if not tag or tag in tag_map:
                 continue
-            translated_tag = _clean_short(
-                self._text(tag, signal, source, target_code)
-            ) or tag
+            translated_tag = _clean_short(self._text(tag, signal, source, target_code)) or tag
             tag_map[tag] = translated_tag
             if translated_tag.casefold() not in {item.casefold() for item in translated_tags}:
                 translated_tags.append(translated_tag)

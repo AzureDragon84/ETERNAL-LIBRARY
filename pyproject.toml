@@ -147,6 +147,7 @@ sources = ["**/*", "!**/*.py", "!**/__pycache__/*"]
 [tool.ruff]
 extend-exclude = [
   ".github",
+  "colab",
   "res",
   "logs",
   "Lightnovels",

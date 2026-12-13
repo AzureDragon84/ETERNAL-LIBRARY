@@ -90,10 +90,7 @@ def _rate_limit_row(source: SourceItem) -> SourceRateLimit:
     summary="List per-source request limits",
 )
 def list_source_limits() -> List[SourceRateLimit]:
-    rows = [
-        _rate_limit_row(source)
-        for source in ctx.sources.list(include_rejected=True)
-    ]
+    rows = [_rate_limit_row(source) for source in ctx.sources.list(include_rejected=True)]
     rows.sort(key=lambda row: (row.override_rps is None, row.domain))
     return rows
 

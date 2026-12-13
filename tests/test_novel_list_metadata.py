@@ -15,9 +15,7 @@ _MISSING = object()
 
 class NovelListMetadataTest(unittest.TestCase):
     def setUp(self) -> None:
-        self._restore = {
-            name: ctx.__dict__.get(name, _MISSING) for name in ("db", "config")
-        }
+        self._restore = {name: ctx.__dict__.get(name, _MISSING) for name in ("db", "config")}
         self.engine = create_engine("sqlite://")
         SQLModel.metadata.create_all(
             self.engine,
@@ -30,9 +28,7 @@ class NovelListMetadataTest(unittest.TestCase):
                 yield sess
 
         ctx.__dict__["db"] = type("TestDB", (), {"session": staticmethod(session)})()
-        ctx.__dict__["config"] = SimpleNamespace(
-            translator=SimpleNamespace(target_language="en")
-        )
+        ctx.__dict__["config"] = SimpleNamespace(translator=SimpleNamespace(target_language="en"))
         self.service = NovelService()
 
         with Session(self.engine) as sess:
@@ -135,18 +131,14 @@ class NovelListMetadataTest(unittest.TestCase):
         stored = self.service.list(sort=NovelSort.title_asc, limit=10)
         self.assertEqual([novel.id for novel in stored.items], ["A", "B", "C"])
 
-        page = self.service.list(
-            display_language="en", sort=NovelSort.title_asc, limit=10
-        )
+        page = self.service.list(display_language="en", sort=NovelSort.title_asc, limit=10)
         self.assertEqual([novel.id for novel in page.items], ["C", "A", "B"])
         self.assertEqual(
             [novel.title for novel in page.items],
             ["A Quiet Place", "Global Superpower", "没有翻译"],
         )
 
-        page = self.service.list(
-            display_language="en", sort=NovelSort.title_desc, limit=10
-        )
+        page = self.service.list(display_language="en", sort=NovelSort.title_desc, limit=10)
         self.assertEqual([novel.id for novel in page.items], ["B", "A", "C"])
 
 

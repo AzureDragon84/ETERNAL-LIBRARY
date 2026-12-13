@@ -130,9 +130,10 @@ class DataBundleTest(unittest.TestCase):
             self.assertIn("verified", result.stdout)
 
             tampered = root / "tampered.zip"
-            with zipfile.ZipFile(out) as source, zipfile.ZipFile(
-                tampered, "w", zipfile.ZIP_DEFLATED
-            ) as target:
+            with (
+                zipfile.ZipFile(out) as source,
+                zipfile.ZipFile(tampered, "w", zipfile.ZIP_DEFLATED) as target,
+            ):
                 for info in source.infolist():
                     content = source.read(info.filename)
                     if info.filename == "config.json":
@@ -147,9 +148,7 @@ class DataBundleTest(unittest.TestCase):
             latest = json.loads((out.parent / "data-latest.json").read_text(encoding="utf-8"))
             self.assertEqual(latest["name"], "data-test.zip")
             self.assertEqual(latest["counts"]["chapters"], 2)
-            self.assertEqual(
-                latest["sha256"], hashlib.sha256(out.read_bytes()).hexdigest()
-            )
+            self.assertEqual(latest["sha256"], hashlib.sha256(out.read_bytes()).hexdigest())
 
             target = root / "target"
             (target / "novels" / "N1").mkdir(parents=True)
@@ -221,9 +220,7 @@ class DataBundleTest(unittest.TestCase):
             self.assertEqual(config["database"]["url"], "sqlite:////target/sqlite.db")
             self.assertEqual(config["server"]["token_secret"], "local-token")
             self.assertEqual(config["mail"]["smtp_password"], "local-mail")
-            self.assertEqual(
-                config["crawler"]["source_rate_limits"]["example.com"], 2.0
-            )
+            self.assertEqual(config["crawler"]["source_rate_limits"]["example.com"], 2.0)
             self.assertEqual(
                 (target / "novels" / "N1" / "0001.txt").read_text(encoding="utf-8"),
                 "bundle one",
@@ -246,9 +243,7 @@ class DataBundleTest(unittest.TestCase):
             self.assertEqual(len(backups), 1)
             self.assertTrue((backups[0] / "sqlite.db").is_file())
             self.assertTrue((backups[0] / "config.json").is_file())
-            backup_config = json.loads(
-                (backups[0] / "config.json").read_text(encoding="utf-8")
-            )
+            backup_config = json.loads((backups[0] / "config.json").read_text(encoding="utf-8"))
             self.assertEqual(backup_config["app"]["admin_password"], "local")
 
             restored = root / "restored"
@@ -265,11 +260,10 @@ class DataBundleTest(unittest.TestCase):
                 self.assertEqual(
                     connection.execute("SELECT COUNT(*) FROM chapters").fetchone()[0], 2
                 )
-            restored_config = json.loads(
-                (restored / "config.json").read_text(encoding="utf-8")
-            )
+            restored_config = json.loads((restored / "config.json").read_text(encoding="utf-8"))
             self.assertNotIn("admin_password", restored_config["app"])
             self.assertNotIn("token_secret", restored_config["server"])
+
 
 class StaleWalTest(unittest.TestCase):
     """A WAL left by the last session must not reach the restored database."""

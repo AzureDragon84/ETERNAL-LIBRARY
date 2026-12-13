@@ -159,12 +159,16 @@ class CrawlerService:
                 sess.merge(novel)
                 sess.commit()
 
-            if not created and (
-                novel.title,
-                novel.authors or "",
-                novel.synopsis or "",
-                tuple(novel.tags or []),
-            ) != metadata_before:
+            if (
+                not created
+                and (
+                    novel.title,
+                    novel.authors or "",
+                    novel.synopsis or "",
+                    tuple(novel.tags or []),
+                )
+                != metadata_before
+            ):
                 self._queue_metadata_refresh(user_id, novel)
 
             # keep the recommendation title index in sync

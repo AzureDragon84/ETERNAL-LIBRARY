@@ -248,7 +248,9 @@ class GlossaryMergeTest(unittest.TestCase):
         self.assertEqual(same.exception.status_code, 400)
 
         with self.assertRaises(ServerError) as unknown:
-            self.service.merge_glossary_terms(NOVEL_ID, LANGUAGE, "Ghost", "Lantern", entry["revision"])
+            self.service.merge_glossary_terms(
+                NOVEL_ID, LANGUAGE, "Ghost", "Lantern", entry["revision"]
+            )
         self.assertEqual(unknown.exception.status_code, 404)
 
         with self.assertRaises(ServerError) as stale:

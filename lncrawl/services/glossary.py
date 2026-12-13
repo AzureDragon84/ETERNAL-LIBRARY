@@ -681,9 +681,7 @@ def term_stats(
     This fills them with local work only: one scan per term, no model call.
     """
     wanted = [str(term) for term in terms if term]
-    stats = {
-        term: {"freq": 0, "first_serial": 0, "last_serial": 0} for term in wanted
-    }
+    stats = {term: {"freq": 0, "first_serial": 0, "last_serial": 0} for term in wanted}
     for serial, text in chapters:
         for term in wanted:
             count = text.count(term)
@@ -925,15 +923,11 @@ def validate(
         row.model_conflict = (decision.get("model_conflict") or "").strip()
         if status == "rejected":
             row.dropped_reason = row.notes or (
-                "the model marked it junk"
-                if chosen_type == "junk"
-                else "the model rejected it"
+                "the model marked it junk" if chosen_type == "junk" else "the model rejected it"
             )
         elif status == "merged":
             target = row.merged_into_zh
-            row.dropped_reason = (
-                f"merged into {target}" if target else "the model dropped it"
-            )
+            row.dropped_reason = f"merged into {target}" if target else "the model dropped it"
             if row.notes:
                 row.dropped_reason += f": {row.notes}"
         by_zh[zh] = row
@@ -1500,9 +1494,7 @@ def export_glossary_csv(
             "notes": str(reasons.get(zh) or existing.get("notes") or ""),
         }
         verdict, reason = normalized_review(reviews.get(zh))
-        writer.writerow(
-            csv_row(zh, "", record, False, verdict, reason) + csv_report_cells(record)
-        )
+        writer.writerow(csv_row(zh, "", record, False, verdict, reason) + csv_report_cells(record))
     return "\ufeff" + buffer.getvalue()
 
 

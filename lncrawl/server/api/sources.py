@@ -61,6 +61,7 @@ def get_source_diagnosis(domain: str = Path()) -> SourceDiagnosis:
 def get_source_code(domain: str, _: User = Security(ensure_user)) -> str:
     return ctx.github.get_source_code(domain)
 
+
 @router.post(
     "/{domain}/test",
     summary="Test crawler source code against a novel URL (Admin only)",

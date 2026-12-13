@@ -277,11 +277,7 @@ def glossary_versions(
             if isinstance(entry, dict) and isinstance(entry.get("terms"), dict):
                 raw = entry.get("versions") or {}
                 terms = entry.get("terms") or {}
-                versions = {
-                    str(term): max(1, int(raw.get(term, 1)))
-                    for term in terms
-                    if str(term)
-                }
+                versions = {str(term): max(1, int(raw.get(term, 1))) for term in terms if str(term)}
                 break
     if cache is not None:
         cache[key] = versions
@@ -438,9 +434,7 @@ def summarize_group(
         chapter = ctx.chapters.get(chapter_id)
         source = source_text(chapter, target)
         if not redo:
-            existing = get_summary(
-                chapter.novel_id, chapter.serial, target, profile.name
-            )
+            existing = get_summary(chapter.novel_id, chapter.serial, target, profile.name)
             if existing and existing.is_available:
                 continue
         chapters.append(chapter)

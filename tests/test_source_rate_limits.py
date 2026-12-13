@@ -145,9 +145,7 @@ class SourceRateLimitServiceTest(unittest.TestCase):
     def setUp(self) -> None:
         self.folder = tempfile.TemporaryDirectory()
         self.path = Path(self.folder.name) / "config.json"
-        self._restore = {
-            name: ctx.__dict__.get(name, _MISSING) for name in ("config", "scraper")
-        }
+        self._restore = {name: ctx.__dict__.get(name, _MISSING) for name in ("config", "scraper")}
 
     def tearDown(self) -> None:
         self.folder.cleanup()
