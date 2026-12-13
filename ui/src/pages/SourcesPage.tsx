@@ -18,6 +18,9 @@ import { languageLabel } from "@/lib/languages";
 
 type SourceStatus = "active" | "disabled";
 
+// A catalogue of novels in English. It is not a crawl source, so it opens in a new tab.
+const NEXUS_URL = "https://wuxia.nexus/";
+
 function parseStatus(value: string | null): SourceStatus | "" {
   return value === "active" || value === "disabled" ? value : "";
 }
@@ -121,13 +124,15 @@ export function SourcesPage() {
               Update sources
             </Button>
           ) : null}
-          <div className="text-right text-[11px] text-ink-faint">
-            <p>
-              {sources.isFetching && !sources.isPending ? "updating · " : null}
-              {formatCount(filtered.length)} shown
-            </p>
-            <p className="mt-1">{hasFilters ? "filtered" : "whole catalogue"}</p>
-          </div>
+          <a
+            href={NEXUS_URL}
+            target="_blank"
+            rel="noreferrer noopener"
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-line px-3 text-xs text-ink-soft transition-colors hover:bg-paper-deep hover:text-ink"
+          >
+            <ExternalLink className="size-3.5" aria-hidden="true" />
+            Search Nexus
+          </a>
         </div>
       </header>
 
