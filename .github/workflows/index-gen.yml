@@ -21,7 +21,7 @@ concurrency:
 
 jobs:
   index_gen:
-    if: github.repository == 'lncrawl/lightnovel-crawler'
+    if: github.repository == 'AzureDragon84/ETERNAL-LIBRARY'
     runs-on: ubuntu-latest
     permissions:
       contents: write
