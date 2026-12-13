@@ -72,7 +72,6 @@ The GitHub automation and contribution files.
 | `changelog_gen.py` | Generates changelog sections from git history. |
 | `check_sources.py` | Checks crawler source files for common errors. |
 | `data_bundle.py` | Creates and restores portable data archives. |
-| `drive_sync.py` | Copies or syncs data with Google Drive. |
 | `entry_point.sh` | Container entry point: prepares paths and starts the server. |
 | `index_gen.py` | Generates the source index, `SOURCES.md` and source metadata. |
 | `map_hosts.py` | Maps source hostnames to crawlers for diagnosis and routing. |
@@ -97,7 +96,6 @@ registry. `SOURCES.md` is the generated public list.
 | `test_crawler_junk_cleanup.py` | Cleaner removes ads and junk from chapter text. |
 | `test_data_bundle.py` | Portable data bundle creation and restore. |
 | `test_data_path_isolation.py` | `LNCRAWL_DATA_PATH` isolates test data. |
-| `test_drive_sync.py` | Google Drive sync helpers. |
 | `test_glossary_*.py` | Glossary extraction, merge, review, revision, translation, resume and route behavior. |
 | `test_image_job_cleanup.py` | Temporary image/job cleanup. |
 | `test_llm_keys.py` | LLM key handling and redaction. |
