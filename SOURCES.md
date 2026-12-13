@@ -19,7 +19,7 @@ last update time. Click it to open the crawler file.
 ## Sources
 <!-- auto generated supported sources list -->
 
-We are supporting 30 sources and 26 crawlers.
+We are supporting 32 sources and 28 crawlers.
 
 ### `en` English
 
@@ -32,102 +32,102 @@ We are supporting 30 sources and 26 crawlers.
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="http://novelfull.com/" target="_blank">http://novelfull.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/novelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/novelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://bednovel.com/" target="_blank">https://bednovel.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/bednovel.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/bednovel.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://fenrirealm.com/" target="_blank">https://fenrirealm.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/fenrirealm.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/fenrirealm.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://freewebnovel.com/" target="_blank">https://freewebnovel.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/freewebnovel.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/freewebnovel.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://libread.com/" target="_blank">https://libread.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/libread_com.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/libread_com.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations">🤖</span><span title="Supports searching">🔍</span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://novelbuddy.me/" target="_blank">https://novelbuddy.me/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/novelbuddy.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/novelbuddy.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://novelfull.com/" target="_blank">https://novelfull.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/novelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/novelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://novelfull.net/" target="_blank">https://novelfull.net/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/novelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/novelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://novelphoenix.com/" target="_blank">https://novelphoenix.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/novelphoenix.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/novelphoenix.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://novelrare.com/" target="_blank">https://novelrare.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/novelrare.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/novelrare.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://novgo.net/" target="_blank">https://novgo.net/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/allnovelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/allnovelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://readnovelfull.com/" target="_blank">https://readnovelfull.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/readnovelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/readnovelfull.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations">🤖</span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://sonicmtl.com/" target="_blank">https://sonicmtl.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/sonicmtl.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/sonicmtl.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations">🤖</span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://wtr-lab.com/" target="_blank">https://wtr-lab.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/wtrlab.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/wtrlab.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations">🤖</span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.fanmtl.com/" target="_blank">https://www.fanmtl.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/fanmtl.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/fanmtl.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.mvlempyr.io/" target="_blank">https://www.mvlempyr.io/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/mvlempyr.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/mvlempyr.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.novelfull.in/" target="_blank">https://www.novelfull.in/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/novelfullin.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/novelfullin.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations">🤖</span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.sonicmtl.com/" target="_blank">https://www.sonicmtl.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/sonicmtl.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/sonicmtl.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations">🤖</span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.wuxiabox.com/" target="_blank">https://www.wuxiabox.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/wuxiabox.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/wuxiabox.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.wuxiaspot.com/" target="_blank">https://www.wuxiaspot.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/en/wuxiaspot.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/en/wuxiaspot.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 </tbody>
@@ -145,52 +145,62 @@ We are supporting 30 sources and 26 crawlers.
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://ixdzs.tw/" target="_blank">https://ixdzs.tw/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/ixdzs.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/ixdzs.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://ixdzs8.com/" target="_blank">https://ixdzs8.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/ixdzs.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/ixdzs.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://trxs.cc/" target="_blank">https://trxs.cc/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/trxs.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/trxs.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://uukanshu.cc/" target="_blank">https://uukanshu.cc/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/uukanshu.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/uukanshu.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.69shuba.com/" target="_blank">https://www.69shuba.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/69shuba.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/69shuba.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td></td>
+</tr>
+<tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
+<td><a href="https://www.biquge.tw/" target="_blank">https://www.biquge.tw/</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/biquge_tw.py" title="13 December 2026 09:19:55 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.bqg941.xyz/" target="_blank">https://www.bqg941.xyz/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/bqg941.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/bqg941.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.ddtxt8.cc/" target="_blank">https://www.ddtxt8.cc/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/ddxsss.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/ddxsss.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.novel543.com/" target="_blank">https://www.novel543.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/novel543.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/novel543.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching">🔍</span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.piaotia.com/" target="_blank">https://www.piaotia.com/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/piaotia.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/piaotia.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 <tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
 <td><a href="https://www.powanjuan.cc/" target="_blank">https://www.powanjuan.cc/</a></td>
-<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/7acc4696c4f398fa4df4e78f05400c8868584488/sources/zh/powanjuan.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/powanjuan.py" title="13 December 2026 01:53:31 PM (UTC+0)">1</a></td>
+<td></td>
+</tr>
+<tr><td><span title="Contains machine translations"></span><span title="Supports searching"></span><span title="Supports login"></span><span title="Contains manga/manhua/manhwa"></span></td>
+<td><a href="https://www.timotxt.com/" target="_blank">https://www.timotxt.com/</a></td>
+<td><a href="https://github.com/AzureDragon84/ETERNAL-LIBRARY/blob/492545f55edb244c179423ea43346cd1e6da1d59/sources/zh/timotxt.py" title="13 December 2026 09:19:55 PM (UTC+0)">1</a></td>
 <td></td>
 </tr>
 </tbody>

@@ -38,7 +38,7 @@ re-downloads of the stories you follow.
 
 <!-- auto generated source count -->
 
-Currently **30 sources** across 2 languages, served by **26 crawlers**.
+Currently **32 sources** across 2 languages, served by **28 crawlers**.
 
 <!-- auto generated source count -->
 

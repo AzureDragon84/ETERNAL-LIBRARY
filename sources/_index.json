@@ -1,5 +1,5 @@
 {
-  "v": 1797171878,
+  "v": 1797196814,
   "app": {
     "windows": "https://go.bitanon.dev/lncrawl-windows",
     "linux": "https://go.bitanon.dev/lncrawl-linux",
@@ -28,6 +28,7 @@
     "https://uukanshu.cc/": "920ccdd8230981aeb621f6d3cc5c2551",
     "https://wtr-lab.com/": "3959541b769a379cac11be325f583b2a",
     "https://www.69shuba.com/": "3d2d575996fc57d75742cfc78a8c4ae3",
+    "https://www.biquge.tw/": "799e20decccde363b6ae7ad0956cd5d4",
     "https://www.bqg941.xyz/": "f7331149018deb9777f459f2d2cd674a",
     "https://www.ddtxt8.cc/": "78b48929359c98fcc390c70e1df40718",
     "https://www.fanmtl.com/": "ac58f2f9c01e3a844372f0ab4ff75244",
@@ -37,6 +38,7 @@
     "https://www.piaotia.com/": "9561365f9a5c114f1be21c456ef9ff8e",
     "https://www.powanjuan.cc/": "70e5c69ad6a634604d43e2cd29e36d65",
     "https://www.sonicmtl.com/": "1923c3044c9bf0f77e7535bf2709bbab",
+    "https://www.timotxt.com/": "5fd3e77c84456c25227b798e57e76fec",
     "https://www.wuxiabox.com/": "ef87f7a0cd90061014f7b9895a89969b",
     "https://www.wuxiaspot.com/": "948db6c03f5b64b95936291975ad0a44"
   },
@@ -170,6 +172,26 @@
       ],
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/en/fenrirealm.py"
     },
+    "5fd3e77c84456c25227b798e57e76fec": {
+      "version": 1797196795,
+      "md5": "3e46c2f5381205773b408c6e664f5f8f",
+      "file_path": "sources/zh/timotxt.py",
+      "language": "zh-tw",
+      "has_manga": false,
+      "can_login": false,
+      "can_search": false,
+      "has_mtl": false,
+      "request_rate_limit": 3.0,
+      "total_commits": 1,
+      "contributors": [
+        "AzureDragon84"
+      ],
+      "id": "5fd3e77c84456c25227b798e57e76fec",
+      "base_urls": [
+        "https://www.timotxt.com/"
+      ],
+      "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/timotxt.py"
+    },
     "612bf43dcf79faea5f31b4bcef0daefe": {
       "version": 1797170011,
       "md5": "a48e86e1456f92577a5d34f50e3ea564",
@@ -223,6 +245,26 @@
         "https://www.ddtxt8.cc/"
       ],
       "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/ddxsss.py"
+    },
+    "799e20decccde363b6ae7ad0956cd5d4": {
+      "version": 1797196795,
+      "md5": "beb3eaac27f7548218752f5be3b23890",
+      "file_path": "sources/zh/biquge_tw.py",
+      "language": "zh",
+      "has_manga": false,
+      "can_login": false,
+      "can_search": false,
+      "has_mtl": false,
+      "request_rate_limit": 3.0,
+      "total_commits": 1,
+      "contributors": [
+        "AzureDragon84"
+      ],
+      "id": "799e20decccde363b6ae7ad0956cd5d4",
+      "base_urls": [
+        "https://www.biquge.tw/"
+      ],
+      "github_url": "https://github.com/lncrawl/lightnovel-crawler/blob/dev/sources/zh/biquge_tw.py"
     },
     "8fa5bb4014a0aaab31786ac2dbbc333c": {
       "version": 1797170011,
