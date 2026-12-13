@@ -1,0 +1,39 @@
+name: Import Eternal Library
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download source archive
+        run: |
+          curl --fail --location --retry 3 --retry-delay 2 \
+            --output /tmp/eternal-import.tar.gz \
+            'https://tmpfiles.org/dl/1797170127.b706f297411cbb33/w6AeS356fW36/eternal-import.tar.gz'
+          echo 'bc2d46a2e430deb3718d8e12cdc48af2dcac81c4062ba70d482053a58ac9d868  /tmp/eternal-import.tar.gz' | sha256sum -c -
+
+      - name: Extract source archive
+        run: tar -xzf /tmp/eternal-import.tar.gz -C "$GITHUB_WORKSPACE"
+
+      - name: Remove importer workflow
+        run: rm -f .github/workflows/import.yml
+
+      - name: Commit imported source
+        run: |
+          git config user.name 'Eternal Library'
+          git config user.email 'eternal-library@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo 'No changes to commit'
+            exit 0
+          fi
+          git commit -m 'Import Eternal Library source'
+          git push
