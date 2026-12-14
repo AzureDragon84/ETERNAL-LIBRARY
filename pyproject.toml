@@ -93,7 +93,9 @@ glossary = [
 
 [dependency-groups]
 dev = [
-  "grpcio-tools<=1.78.0",
+  # No wheel for 3.13 and 3.14, and the oldest Python sets the locked
+  # version, so the two new interpreters skip it.
+  "grpcio-tools<=1.78.0; python_version < '3.13'",
   "lxml-stubs>=0.5.0",
   "openai>=1.0.0",
   "pre-commit>=4.3.0",

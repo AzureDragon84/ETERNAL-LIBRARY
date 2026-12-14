@@ -67,7 +67,9 @@ jobs:
         run: uv run python -m build --wheel --no-isolation
 
       - name: 🧪 Test Installation
-        run: pip install dist/lightnovel_crawler*.whl
+        # --no-deps: the environment already comes from uv sync. A plain pip
+        # install re-resolves every requirement and hits resolution-too-deep.
+        run: pip install --no-deps --force-reinstall dist/lightnovel_crawler*.whl
 
       - name: 🧪 Check lncrawl
         run: lncrawl -ll sources list
