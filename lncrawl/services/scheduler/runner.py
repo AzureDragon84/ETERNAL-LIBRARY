@@ -1,7 +1,7 @@
 from dataclasses import dataclass
 import logging
 from threading import Event
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from ...context import ctx
 from ...dao import Job
@@ -51,12 +51,41 @@ _JOB_LIMIT_GROUPS: Tuple[Tuple[str, Tuple[JobType, ...], bool], ...] = (
     ("artifact_jobs", (JobType.ARTIFACT, JobType.EXPORT), True),
 )
 
+# A free worker serves another type before these give up their elastic share.
+# Translation is steady work with a long backlog; summaries and crawls are
+# short and are the reason a chapter wait is worth holding back.
+_YIELDING_TYPES: Tuple[JobType, ...] = (JobType.CHAPTER_TRANSLATION,)
+
 
 def _release(job_id: str) -> None:
     """Release a claimed job from the queue. Caller must hold _lock."""
     claim = _queue.pop(job_id, None)
     if claim:
         claim.signal.set()
+
+
+def _next_other_type_job(
+    job_type: JobType,
+    artifact: bool,
+    claimed: Iterable[str],
+    saturated_domains: Iterable[str],
+    hard: Iterable[JobType],
+) -> Optional[Job]:
+    """The next waiting job of a type other than `job_type`, or None.
+
+    Read-only. Used when `job_type` is at its ceiling and must yield: the free
+    worker serves the next type in line instead of staying idle. Hard types
+    stay out, so an export and an artifact build still never overlap. The
+    caller passes the claimed ids and the saturated domains because it holds
+    the queue lock.
+    """
+    others = [job for job in JobType if job is not job_type and job not in hard]
+    return ctx.jobs._pending(
+        artifact,
+        skip_job_ids=claimed,
+        skip_domains=saturated_domains,
+        only_types=others,
+    )
 
 
 class JobRunner:
@@ -114,12 +143,28 @@ class JobRunner:
                     # Elastic: no job of an uncapped type is waiting, so a type
                     # over its ceiling may use the free worker. The hard types
                     # (export) still wait, because two writers must not overlap.
+                    # A soft ceiling still holds while another type has work
+                    # waiting: translation must not grow back while summaries
+                    # or crawls sit at their own ceiling.
                     job = ctx.jobs._pending(
                         artifact,
                         skip_job_ids=_queue.keys(),
                         skip_domains=saturated_domains,
                         skip_types=hard,
                     )
+                    if job and job.type in _YIELDING_TYPES:
+                        # A yielding type holds its ceiling while another type
+                        # waits, but the free worker must not idle: it serves the
+                        # next type in line, even over that type's ceiling.
+                        other = _next_other_type_job(
+                            job.type,
+                            artifact,
+                            list(_queue.keys()),
+                            saturated_domains,
+                            hard,
+                        )
+                        if other is not None:
+                            job = other
                 if not job:
                     return None  # no pending job
 
