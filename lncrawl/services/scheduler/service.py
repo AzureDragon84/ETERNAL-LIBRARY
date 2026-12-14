@@ -22,6 +22,8 @@ _REAP_DELAY = 5.0
 # Before any job of this process can start: only rows older than this were
 # left behind by a previous process.
 _PROCESS_STARTED_AT = current_timestamp()
+# Seconds between two thread-use log lines.
+_THREAD_LOG_INTERVAL = 60
 
 
 def run_scrubber(signal: Event) -> None:
@@ -38,6 +40,10 @@ def run_artifact_maker(signal: Event):
 
 def reset_runner(signal: Event):
     JobRunner.reset_stale(ctx.config.crawler.runner_reset_interval)
+
+
+def report_thread_use(signal: Event):
+    JobRunner.log_usage()
 
 
 class JobScheduler:
@@ -75,6 +81,8 @@ class JobScheduler:
             for i in range(workers):
                 self._thread(run_jobs, ctx.config.crawler.runner_cooldown, f"JobRunner-{i}")
             self._thread(run_scrubber, ctx.config.crawler.scrubber_cooldown, "Scrubber")
+            # Read-only: one log line a minute with the live thread use.
+            self._thread(report_thread_use, _THREAD_LOG_INTERVAL, "ThreadWatch")
             self._thread(run_artifact_maker, ctx.config.crawler.runner_cooldown, "ArtifactMaker")
             self._thread(reset_runner, ctx.config.crawler.runner_reset_interval, "RunnerReset")
             logger.info("Scheduler started")

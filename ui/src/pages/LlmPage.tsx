@@ -12,7 +12,7 @@ import {
   Trash2,
   XCircle,
 } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 
@@ -23,12 +23,14 @@ import {
   useLlmLedger,
   useLlmModels,
   useLlmPool,
+  useLlmThreads,
   useTestLlmKey,
   type LlmKey,
   type LlmKeysResponse,
   type LlmLedger,
   type LlmPoolUnit,
   type LlmTaskLimits,
+  type LlmTaskUsage,
   type LlmWindow,
 } from "@/api/llm";
 import { AdminGate } from "@/components/admin/AdminGate";
@@ -151,6 +153,34 @@ function limitNote(limits?: LlmTaskLimits): string {
   )} RPD per project`;
 }
 
+function useNow(intervalMs = 30_000): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+/** A live countdown to an ISO deadline, e.g. "7h 12m". */
+function formatRemaining(until: string, now: number): string {
+  const at = Date.parse(until);
+  if (Number.isNaN(at)) return "";
+  const left = Math.max(0, Math.round((at - now) / 1000));
+  if (left <= 0) return "resuming";
+  const hours = Math.floor(left / 3600);
+  const minutes = Math.floor((left % 3600) / 60);
+  if (hours) return `${hours}h ${minutes}m`;
+  if (minutes) return `${minutes}m ${left % 60}s`;
+  return `${left}s`;
+}
+
+function formatWait(seconds: number): string {
+  if (seconds < 90) return `${seconds}s`;
+  if (seconds < 3600) return `${Math.round(seconds / 60)}m`;
+  return `${Math.floor(seconds / 3600)}h ${Math.round((seconds % 3600) / 60)}m`;
+}
+
 function Meter({ used, cap }: { used: number; cap: number }) {
   const percent = cap > 0 ? Math.min(100, (100 * used) / cap) : 0;
   return (
@@ -185,10 +215,13 @@ function RequestStatus({ status }: { status: string }) {
 function KeysPanel({
   keysQuery,
   disabledKeys,
+  pausedKeys,
 }: {
   keysQuery: KeysQuery;
   disabledKeys: Set<string>;
+  pausedKeys: Map<string, { until: string; note: string }>;
 }) {
+  const now = useNow();
   const addKeys = useAddLlmKeys();
   const deleteKey = useDeleteLlmKey();
   const testKey = useTestLlmKey();
@@ -346,7 +379,14 @@ function KeysPanel({
                         <tr key={key.name} className="align-top">
                           <td className="px-3 py-3 font-medium">
                             {key.name}
-                            {disabledKeys.has(key.name) ? (
+                            {pausedKeys.has(key.name) ? (
+                              <span
+                                className="ml-2 inline-flex rounded-full border border-line bg-paper-deep px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-ink-soft"
+                                title={pausedKeys.get(key.name)?.note || "No quota for this project"}
+                              >
+                                paused · {formatRemaining(pausedKeys.get(key.name)?.until ?? "", now)}
+                              </span>
+                            ) : disabledKeys.has(key.name) ? (
                               <span className="ml-2 rounded-full border border-rust/30 bg-rust/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-rust-deep">
                                 disabled
                               </span>
@@ -531,12 +571,132 @@ function CapacityPanel() {
   );
 }
 
+function ThreadsPanel() {
+  const threadsQuery = useLlmThreads();
+  const data = threadsQuery.data;
+  const jobs = data ? Object.entries(data.jobs.by_type) : [];
+  const tasks = data ? Object.entries(data.requests.by_task) : [];
+
+  return (
+    <Panel
+      title="Live threads"
+      description="Running jobs per type and model requests in flight. Read-only; it refreshes every 3 seconds."
+      actions={
+        <Button
+          variant="quiet"
+          className="h-8 px-3 text-xs"
+          onClick={() => void threadsQuery.refetch()}
+          disabled={threadsQuery.isFetching}
+        >
+          <RefreshCw
+            className={`size-3.5 ${threadsQuery.isFetching ? "animate-spin" : ""}`}
+            aria-hidden="true"
+          />
+          Refresh
+        </Button>
+      }
+    >
+      {threadsQuery.isPending ? (
+        <Loading label="Reading the thread use…" />
+      ) : threadsQuery.isError ? (
+        <QueryError
+          error={threadsQuery.error}
+          onRetry={() => void threadsQuery.refetch()}
+        />
+      ) : (
+        <>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Stat
+              label="Jobs running"
+              value={`${formatCount(data?.jobs.running ?? 0)} / ${formatCount(
+                data?.workers.active ?? 0,
+              )}`}
+              note={`crawl setting ${formatCount(
+                data?.workers.configured ?? 0,
+              )}; the LLM worker setting can raise it`}
+            />
+            <Stat
+              label="Model requests in flight"
+              value={formatCount(data?.requests.in_flight ?? 0)}
+              note={
+                data?.requests.waiting
+                  ? `sending now; ${formatCount(data.requests.waiting)} waiting for a free slot`
+                  : "sending to the provider now"
+              }
+            />
+            <Stat
+              label="Peak requests"
+              value={formatCount(data?.requests.peak ?? 0)}
+              note="since the app started"
+            />
+          </div>
+
+          <div className="mt-4 grid gap-3 sm:grid-cols-2">
+            <div className="rounded-md border border-line bg-paper px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-faint">
+                Jobs per type
+              </p>
+              {jobs.length === 0 ? (
+                <p className="mt-2 text-xs text-ink-faint">No job is running.</p>
+              ) : (
+                <ul className="mt-2 space-y-1 text-sm tabular-nums">
+                  {jobs.map(([name, count]) => (
+                    <li key={name} className="flex items-baseline justify-between gap-3">
+                      <span className="text-xs text-ink-soft">
+                        {name.replace(/_/g, " ").toLowerCase()}
+                      </span>
+                      <span className="font-medium">
+                        {formatCount(count)}
+                        {data?.jobs.caps?.[name]
+                          ? ` / ${formatCount(data.jobs.caps[name])}`
+                          : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="rounded-md border border-line bg-paper px-4 py-3">
+              <p className="text-[10px] font-medium uppercase tracking-[0.14em] text-ink-faint">
+                Requests per task
+              </p>
+              {tasks.length === 0 ? (
+                <p className="mt-2 text-xs text-ink-faint">No request is in flight.</p>
+              ) : (
+                <ul className="mt-2 space-y-1 text-sm tabular-nums">
+                  {tasks.map(([name, count]) => (
+                    <li key={name} className="flex items-baseline justify-between gap-3">
+                      <span className="text-xs text-ink-soft">{name}</span>
+                      <span className="font-medium">{formatCount(count)}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
+        </>
+      )}
+    </Panel>
+  );
+}
+
 function PoolPanel() {
   const poolQuery = useLlmPool();
   const units: LlmPoolUnit[] = poolQuery.data?.units ?? [];
-  const rows = units.flatMap((unit) =>
-    Object.entries(unit.tasks).map(([task, usage]) => ({ unit, task, usage })),
-  );
+  // One row per (project, model). Tasks that share a model share one bucket,
+  // so translate and summary would otherwise repeat the same meter twice.
+  const rows = units.flatMap((unit) => {
+    const byModel = new Map<
+      string,
+      { model: string; usage: LlmTaskUsage; tasks: string[] }
+    >();
+    for (const [task, usage] of Object.entries(unit.tasks)) {
+      const row = byModel.get(usage.model);
+      if (row) row.tasks.push(task);
+      else byModel.set(usage.model, { model: usage.model, usage, tasks: [task] });
+    }
+    return Array.from(byModel.values()).map((row) => ({ unit, ...row }));
+  });
   // One meter per (project, model); tasks that share a model share one bucket.
   const meters = units.flatMap((unit) =>
     unit.buckets.length
@@ -612,19 +772,22 @@ function PoolPanel() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
-                {rows.map(({ unit, task, usage }) => (
-                  <tr key={`${unit.project}-${task}-${usage.model}`}>
+                {rows.map(({ unit, model, usage, tasks }) => (
+                  <tr key={`${unit.project}-${model}`}>
                     <td className="px-3 py-3 font-medium">{unit.project}</td>
                     <td className="max-w-56 px-3 py-3 text-xs text-ink-soft">
-                      <span className="block truncate" title={unit.keys.map((key) => key.name).join(", ")}>
+                                              <span className="block truncate" title={unit.keys.map((key) => key.name).join(", ")}>
                         {unit.keys
-                          .map((key) => (key.disabled ? `${key.name} (disabled)` : key.name))
+                          .map((key) => (key.disabled ? `${key.name} (paused)` : key.name))
                           .join(", ") || "—"}
                       </span>
                     </td>
                     <td className="px-3 py-3 text-xs">
-                      <span className="font-medium">{task}</span>
-                      <span className="ml-1 text-ink-faint">· {usage.model}</span>
+                      <span className="font-medium">{tasks.join(" + ")}</span>
+                      <span className="ml-1 text-ink-faint">
+                        · {model}
+                        {tasks.length > 1 ? " · one bucket" : ""}
+                      </span>
                     </td>
                     <td className="px-3 py-3">
                       <Meter used={usage.used_today} cap={usage.rpd} />
@@ -637,7 +800,7 @@ function PoolPanel() {
                     <td className="px-3 py-3 text-xs text-ink-soft">
                       {usage.cooldown_seconds ? (
                         <span className="rounded-full border border-rust/30 bg-rust/5 px-2 py-0.5 text-[10px] text-rust-deep">
-                          {formatCount(usage.cooldown_seconds)}s
+                          {formatWait(usage.cooldown_seconds)}
                         </span>
                       ) : (
                         "—"
@@ -1015,6 +1178,14 @@ function LlmPageContent() {
   const disabledKeyNames = new Set(
     poolKeys.filter((key) => key.disabled).map((key) => key.name),
   );
+  const pausedKeyNames = new Map(
+    poolKeys
+      .filter((key) => key.disabled_until)
+      .map((key) => [
+        key.name,
+        { until: key.disabled_until ?? "", note: key.note ?? "" },
+      ] as const),
+  );
   const keySummary = keysQuery.isError
     ? "Key pool unavailable"
     : keysQuery.data
@@ -1125,8 +1296,13 @@ function LlmPageContent() {
 
       {tab === "usage" ? (
         <div role="tabpanel" aria-label="Usage" className="mt-6 space-y-5">
-          <KeysPanel keysQuery={keysQuery} disabledKeys={disabledKeyNames} />
+          <KeysPanel
+            keysQuery={keysQuery}
+            disabledKeys={disabledKeyNames}
+            pausedKeys={pausedKeyNames}
+          />
           <CapacityPanel />
+          <ThreadsPanel />
           <PoolPanel />
         </div>
       ) : tab === "models" ? (

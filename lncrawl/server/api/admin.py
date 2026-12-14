@@ -3,6 +3,7 @@ from typing import List
 from fastapi import APIRouter, Body
 
 from ...context import ctx
+from ...services.scheduler.runner import JobRunner
 from ...utils.proxy_tools import ProxyExit
 from ..models import (
     ConfigSection,
@@ -30,6 +31,21 @@ def soft_restart() -> None:
 @router.get("/runner/status", summary="Get runner status")
 def status() -> bool:
     return bool(ctx.scheduler.running)
+
+
+@router.get(
+    "/threads",
+    summary="Running jobs per type and model requests in flight (read-only)",
+)
+def threads() -> dict:
+    return {
+        "workers": {
+            "configured": int(ctx.config.crawler.runner_concurrency),
+            "active": max(1, ctx.config.crawler.runner_concurrency, ctx.llm.workers()),
+        },
+        "jobs": JobRunner.snapshot(),
+        "requests": ctx.llm.in_flight(),
+    }
 
 
 @router.get("/proxies", summary="List configured proxies and what each is doing")

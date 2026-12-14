@@ -225,6 +225,33 @@ class JobRunner:
             logger.error(f"Failed to mark job {job_id} as failed", exc_info=True)
 
     @staticmethod
+    def log_usage() -> None:
+        """Write one log line with the live thread use. Read-only."""
+        try:
+            jobs = JobRunner.snapshot()
+            requests = ctx.llm.in_flight()
+        except Exception:
+            logger.debug("Could not read the thread use", exc_info=True)
+            return
+        caps = jobs["caps"]
+        by_type = " ".join(
+            f"{name}={count}/{caps[name]}" if caps.get(name) else f"{name}={count}"
+            for name, count in jobs["by_type"].items()
+        )
+        by_task = " ".join(
+            f"{name}={count}" for name, count in requests["by_task"].items()
+        )
+        logger.info(
+            "thread use: %d/%d jobs (%s) | requests %d peak %d (%s)",
+            jobs["running"],
+            max(1, ctx.config.crawler.runner_concurrency, ctx.llm.workers()),
+            by_type or "none",
+            requests["in_flight"],
+            requests["peak"],
+            by_task or "none",
+        )
+
+    @staticmethod
     def cancel(job_id: str, cancel_children: bool = True):
         # release from queue and set the signal
         with _lock:

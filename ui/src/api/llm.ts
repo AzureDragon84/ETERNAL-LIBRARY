@@ -11,6 +11,10 @@ export type LlmKey = {
   project: string;
   key: string;
   source: "env" | "file";
+  /** ISO time until which the project is paused; empty when it is active. */
+  disabled_until?: string;
+  /** Why the key is paused, e.g. the provider quota message. */
+  note?: string;
 };
 
 export type LlmKeysResponse = {
@@ -57,7 +61,13 @@ export type LlmTaskUsage = {
 
 export type LlmPoolUnit = {
   project: string;
-  keys: Array<{ name: string; key: string; disabled: boolean }>;
+  keys: Array<{
+    name: string;
+    key: string;
+    disabled: boolean;
+    disabled_until?: string;
+    note?: string;
+  }>;
   tasks: Record<string, LlmTaskUsage>;
   buckets: LlmTaskUsage[];
 };
@@ -66,6 +76,22 @@ export type LlmPoolResponse = {
   provider: LlmProvider;
   units: LlmPoolUnit[];
   limits: Partial<Record<"translate" | "summary", LlmTaskLimits>>;
+};
+
+export type LlmThreads = {
+  workers: { configured: number; active: number };
+  jobs: {
+    running: number;
+    by_type: Record<string, number>;
+    domains: Record<string, number>;
+    caps?: Record<string, number>;
+  };
+  requests: {
+    in_flight: number;
+    waiting?: number;
+    peak: number;
+    by_task: Record<string, number>;
+  };
 };
 
 export type LlmModel = {
@@ -191,6 +217,7 @@ export const llmQueryKeys = {
   models: [...llmRoot, "models"] as const,
   profiles: [...llmRoot, "profiles"] as const,
   ledger: (window: LlmWindow) => [...llmRoot, "ledger", window] as const,
+  threads: [...llmRoot, "threads"] as const,
 };
 
 function invalidateLlm(client: ReturnType<typeof useQueryClient>) {
@@ -214,6 +241,15 @@ export function useLlmPool(options: QueryOptions = {}) {
     staleTime: 5_000,
     enabled: options.enabled,
     refetchInterval: options.refetchInterval ?? 10_000,
+  });
+}
+
+export function useLlmThreads(options: QueryOptions = {}) {
+  return useQuery<LlmThreads>({
+    queryKey: llmQueryKeys.threads,
+    queryFn: () => apiFetch<LlmThreads>("/admin/threads"),
+    enabled: options.enabled,
+    refetchInterval: options.refetchInterval ?? 3_000,
   });
 }
 
