@@ -245,8 +245,7 @@ function KeysPanel({
       const parts = [
         `Added ${formatCount(result.added.length)} key${result.added.length === 1 ? "" : "s"}`,
       ];
-      if (result.retired)
-        parts.push(`${formatCount(result.retired)} AIza ${result.retired === 1 ? "key" : "keys"} skipped`);
+      if (result.retired) parts.push(`${formatCount(result.retired)} old AIza skipped`);
       if (result.duplicates) parts.push(`${formatCount(result.duplicates)} duplicate`);
       if (result.invalid) parts.push(`${formatCount(result.invalid)} invalid`);
       parts.push(`${formatCount(result.total)} total`);

@@ -1,12 +1,11 @@
 """API-key store for the Gemini pool (notebook step 4).
 
 Keys are grouped by GCP project, because a project is what a quota belongs to:
-`KEY,projectA`, `NAME=KEY,projectA`, or a bare `KEY`. Only the auth-key form
-Google issues today is accepted: `AQ.Ab…`. The old `AIza…` traffic keys are
-retired, so the store counts them and the pool never sends one. A bare key gets
-its own project (`p1`, `p2`, …), so several bare keys never collapse into one
-quota unit. The file is JSON in the app data directory and is created with 0600
-permissions. Nothing in this module logs a key.
+`KEY,projectA`, `NAME=KEY,projectA`, or a bare `KEY`. Only `AQ.Ab…` keys are
+accepted: Google retired the old `AIza…` traffic keys, so they are counted and
+never used. A bare key gets its own project (`p1`, `p2`, …), so several bare
+keys never collapse into one quota unit. The file is JSON in the app data
+directory and is created with 0600 permissions. Nothing here logs a key.
 """
 
 from __future__ import annotations
@@ -20,10 +19,9 @@ import threading
 from typing import Any, Dict, List, Optional
 
 # Google AI Studio issues auth keys only, in the `AQ.Ab…` form. The old
-# `AIza…` traffic keys are retired: they are counted, listed as retired and
+# `AIza…` traffic keys are retired: they are counted, shown as retired and
 # never used. Anything else (URLs, prose) is rejected as invalid.
 KEY_RE = re.compile(r"^AQ\.[0-9A-Za-z_.\-]{20,}$")
-LEGACY_RE = re.compile(r"^AIza[0-9A-Za-z_\-]{20,}$")
 _NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 # Project settings inject the Gemini pool as one comma-separated value. Keep the
@@ -94,10 +92,10 @@ def parse_key_lines(text: str) -> Dict[str, Any]:
             name = name.strip()
         key, _, label = line.partition(",")
         key, label = key.strip(), label.strip()
-        if LEGACY_RE.fullmatch(key):
+        if key.startswith("AIza"):
             retired += 1
             continue
-        if len(key) < 20 or not KEY_RE.fullmatch(key):
+        if not KEY_RE.fullmatch(key):
             invalid += 1
             continue
         if key in seen:
@@ -169,7 +167,7 @@ class KeyStore:
         return entries
 
     def _retired(self) -> List[Dict[str, str]]:
-        """Stored entries in the old `AIza…` form; shown, never used."""
+        """Stored entries the pool ignores because they are not `AQ.Ab…` keys."""
         return [
             item
             for item in self._load()
