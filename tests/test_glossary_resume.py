@@ -1,96 +1,104 @@
-"""The failed-job glossary resume cache must stay bounded.
+"""The paid batches of a glossary job live in their own table.
 
-Successful jobs clear the cache; a long failing run keeps at most
-`RESUME_LIMIT` parsed batches so `Job.extra` cannot grow without bound.
+A partial run keeps them so a replay pays only for the batches that never
+answered. They stay out of `Job.extra`, so no job reply carries them, and they
+leave when the job is deleted.
 """
 
-from types import SimpleNamespace
+from contextlib import contextmanager
 import unittest
-from unittest.mock import patch
+
+import sqlmodel as sq
+from sqlmodel import Session, SQLModel, create_engine
 
 from lncrawl.context import ctx
-from lncrawl.services.glossary import Candidate, Validation
-from lncrawl.services.scheduler.handlers.glossary import (
-    RESUME_LIMIT,
-    GlossaryHandler,
-    _remember_resume,
-    _trim_resume,
-)
+from lncrawl.dao import GlossaryBatchCache, Job, JobType
+from lncrawl.services.jobs import batch_cache
+from lncrawl.services.jobs.service import JobService
+
+JOB = "JOB1"
+OTHER = "JOB2"
+_MISSING = object()
 
 
-class ResumeCacheTest(unittest.TestCase):
-    def test_cache_keeps_the_newest_batches_only(self) -> None:
-        cache = {}
-        for index in range(RESUME_LIMIT + 5):
-            _remember_resume(cache, f"batch-{index}", {"term": str(index)})
-
-        self.assertEqual(len(cache), RESUME_LIMIT)
-        self.assertNotIn("batch-0", cache)
-        self.assertIn(f"batch-{RESUME_LIMIT + 4}", cache)
-        self.assertEqual(cache[f"batch-{RESUME_LIMIT + 4}"], {"term": str(RESUME_LIMIT + 4)})
-
-    def test_an_oversized_cache_is_trimmed_on_reuse(self) -> None:
-        cache = {f"old-{index}": {} for index in range(RESUME_LIMIT + 10)}
-        _trim_resume(cache)
-
-        self.assertEqual(len(cache), RESUME_LIMIT)
-        self.assertNotIn("old-0", cache)
-
-
-class SuccessClearsResumeTest(unittest.TestCase):
-    def test_successful_build_clears_the_resume_cache(self) -> None:
-        calls = []
-        job = SimpleNamespace(
-            id="JOB1",
-            extra={
-                "novel_id": "NOVEL1",
-                "language": "es",
-                "glossary_resume": {"old": {"星舰": {"en": "old"}}},
-            },
-            total=1,
-            is_running=True,
+class BatchCacheTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self._restore = ctx.__dict__.get("db", _MISSING)
+        self.engine = create_engine("sqlite://")
+        SQLModel.metadata.create_all(
+            self.engine,
+            tables=[Job.__table__, GlossaryBatchCache.__table__],
         )
-        handler = GlossaryHandler(job)
-        handler._set_extra = lambda **values: (calls.append(values), job.extra.update(values))
-        handler._load_chapters = lambda novel_id, limit: [(1, "星舰 星舰")]
 
-        novels = SimpleNamespace(
-            get=lambda novel_id: SimpleNamespace(id=novel_id, language="zh"),
-            list_glossaries=lambda *args, **kwargs: {},
-            update_glossary=lambda *args, **kwargs: {"星舰": "starship"},
+        @contextmanager
+        def session():
+            with Session(self.engine) as sess:
+                yield sess
+
+        ctx.__dict__["db"] = type("TestDB", (), {"session": staticmethod(session)})()
+
+    def tearDown(self) -> None:
+        self.engine.dispose()
+        if self._restore is _MISSING:
+            ctx.__dict__.pop("db", None)
+        else:
+            ctx.__dict__["db"] = self._restore
+
+    def _stored(self, job_id: str = JOB) -> int:
+        with Session(self.engine) as sess:
+            return len(
+                sess.exec(
+                    sq.select(GlossaryBatchCache).where(sq.col(GlossaryBatchCache.job_id) == job_id)
+                ).all()
+            )
+
+    def test_a_saved_batch_comes_back_in_order(self) -> None:
+        for index in range(3):
+            batch_cache.save(JOB, f"key-{index}", {"term": str(index)})
+
+        self.assertEqual(
+            batch_cache.load(JOB),
+            {"key-0": {"term": "0"}, "key-1": {"term": "1"}, "key-2": {"term": "2"}},
         )
-        llm = SimpleNamespace(generate=lambda *args, **kwargs: SimpleNamespace(text="ok"))
-        candidate = Candidate(zh="星舰", freq=2, contexts=["星舰"], gates={"pos"})
 
-        with (
-            patch.object(ctx, "novels", novels),
-            patch.object(ctx, "llm", llm),
-            patch(
-                "lncrawl.services.scheduler.handlers.glossary.mine",
-                return_value=[candidate],
-            ),
-            patch(
-                "lncrawl.services.scheduler.handlers.glossary.decision_prompt",
-                return_value="prompt",
-            ),
-            patch(
-                "lncrawl.services.scheduler.handlers.glossary.parse_decisions",
-                return_value={"星舰": {"en": "starship", "type": "item"}},
-            ),
-            patch(
-                "lncrawl.services.scheduler.handlers.glossary.validate",
-                return_value=Validation(
-                    terms={"星舰": "starship"},
-                    details={"星舰": {"en": "starship", "type": "item"}},
-                ),
-            ),
-        ):
-            handler.run()
+    def test_the_same_prompt_replaces_its_row(self) -> None:
+        batch_cache.save(JOB, "key", {"term": "old"})
+        batch_cache.save(JOB, "key", {"term": "new"})
 
-        self.assertTrue(calls)
-        self.assertIn("old", calls[0]["glossary_resume"])
-        self.assertEqual(job.extra["glossary_resume"], {})
-        self.assertEqual(calls[-1]["glossary_resume"], {})
+        self.assertEqual(self._stored(), 1)
+        self.assertEqual(batch_cache.load(JOB), {"key": {"term": "new"}})
+
+    def test_a_copy_gives_a_replayed_job_the_same_batches(self) -> None:
+        batch_cache.save(JOB, "key", {"term": "ship"})
+
+        batch_cache.copy(JOB, OTHER)
+
+        self.assertEqual(batch_cache.load(OTHER), {"key": {"term": "ship"}})
+        self.assertEqual(batch_cache.load(JOB), {"key": {"term": "ship"}})
+
+    def test_a_legacy_cache_moves_out_of_the_job_extra(self) -> None:
+        batch_cache.import_batches(JOB, {"key": {"term": "ship"}, "bad": "skip"})
+
+        self.assertEqual(batch_cache.load(JOB), {"key": {"term": "ship"}})
+
+    def test_clear_forgets_one_job_only(self) -> None:
+        batch_cache.save(JOB, "key", {"term": "ship"})
+        batch_cache.save(OTHER, "key", {"term": "ship"})
+
+        batch_cache.clear(JOB)
+
+        self.assertEqual(batch_cache.load(JOB), {})
+        self.assertEqual(self._stored(OTHER), 1)
+
+    def test_a_deleted_job_takes_its_batches_with_it(self) -> None:
+        with Session(self.engine) as sess:
+            sess.add(Job(id=JOB, user_id="USER1", type=JobType.GLOSSARY))
+            sess.commit()
+        batch_cache.save(JOB, "key", {"term": "ship"})
+
+        JobService().delete(JOB)
+
+        self.assertEqual(self._stored(), 0)
 
 
 if __name__ == "__main__":

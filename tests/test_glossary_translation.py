@@ -126,7 +126,7 @@ class RecordUsedVersionsTest(unittest.TestCase):
         )
         ctx.__dict__["llm"] = None
         ctx.__dict__["novels"] = SimpleNamespace(
-            get=lambda _novel_id: SimpleNamespace(language="zh")
+            get=lambda _novel_id: SimpleNamespace(language="zh"),
         )
         ctx.__dict__["chapters"] = SimpleNamespace(
             get_chapter_translation=lambda _chapter, _target: self._read_translation()

@@ -18,7 +18,14 @@ import unittest
 from sqlmodel import Session, SQLModel, create_engine
 
 from lncrawl.context import ctx
-from lncrawl.dao import Chapter, LanguageCode, Novel, NovelGlossary
+from lncrawl.dao import (
+    Chapter,
+    ChapterGlossaryStale,
+    ChapterTranslation,
+    LanguageCode,
+    Novel,
+    NovelGlossary,
+)
 from lncrawl.exceptions import ServerError
 from lncrawl.services.glossary import (
     export_glossary_csv,
@@ -152,7 +159,13 @@ class GlossaryCsvStoreTest(unittest.TestCase):
         self.engine = create_engine("sqlite://")
         SQLModel.metadata.create_all(
             self.engine,
-            tables=[Novel.__table__, NovelGlossary.__table__, Chapter.__table__],
+            tables=[
+                Novel.__table__,
+                NovelGlossary.__table__,
+                Chapter.__table__,
+                ChapterGlossaryStale.__table__,
+                ChapterTranslation.__table__,
+            ],
         )
 
         @contextmanager

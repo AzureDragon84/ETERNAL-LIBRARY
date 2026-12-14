@@ -19,7 +19,14 @@ import sqlmodel as sq
 from sqlmodel import Session, SQLModel, create_engine
 
 from lncrawl.context import ctx
-from lncrawl.dao import Chapter, ChapterTranslation, LanguageCode, Novel, NovelGlossary
+from lncrawl.dao import (
+    Chapter,
+    ChapterGlossaryStale,
+    ChapterTranslation,
+    LanguageCode,
+    Novel,
+    NovelGlossary,
+)
 from lncrawl.exceptions import ServerError
 from lncrawl.services.glossary import translation_is_stale
 from lncrawl.services.novels import NovelService
@@ -42,6 +49,7 @@ class GlossaryMergeTest(unittest.TestCase):
                 NovelGlossary.__table__,
                 Chapter.__table__,
                 ChapterTranslation.__table__,
+                ChapterGlossaryStale.__table__,
             ],
         )
 

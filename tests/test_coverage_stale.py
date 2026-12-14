@@ -9,6 +9,7 @@ from sqlmodel import Session, SQLModel, create_engine
 from lncrawl.context import ctx
 from lncrawl.dao import (
     Chapter,
+    ChapterGlossaryStale,
     ChapterSummary,
     ChapterTranslation,
     LanguageCode,
@@ -38,6 +39,7 @@ class CoverageStaleTest(unittest.TestCase):
                 NovelGlossary.__table__,
                 Chapter.__table__,
                 ChapterTranslation.__table__,
+                ChapterGlossaryStale.__table__,
                 ChapterSummary.__table__,
                 Narration.__table__,
             ],
@@ -142,6 +144,8 @@ class CoverageStaleTest(unittest.TestCase):
 
     def test_impact_and_coverage_agree_on_affected_chapters(self) -> None:
         coverage = novel_coverage(NOVEL_ID, LANGUAGE.value, profiles=[])
+        # The page reads stored rows, so run the scan a job would run.
+        self.service.refresh_glossary_stale(NOVEL_ID, LANGUAGE)
         impact = self.service.glossary_impact(NOVEL_ID, LANGUAGE)
 
         coverage_stale = [item["serial"] for item in coverage["chapters"] if item["stale"]]
@@ -174,6 +178,7 @@ class CoverageStaleTest(unittest.TestCase):
             sess.commit()
 
         coverage = novel_coverage(NOVEL_ID, "zh-cn", profiles=[])
+        self.service.refresh_glossary_stale(NOVEL_ID, "zh-cn")
         impact = self.service.glossary_impact(NOVEL_ID, LanguageCode("zh-cn"))
 
         self.assertEqual(coverage["totals"]["stale"], 1)
