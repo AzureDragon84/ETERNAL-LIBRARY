@@ -121,8 +121,8 @@ class PausedKeyTest(unittest.TestCase):
             json.dumps(
                 {
                     "keys": [
-                        {"name": "k1", "key": "secret1", "project": "p1"},
-                        {"name": "k2", "key": "secret2", "project": "p2"},
+                        {"name": "k1", "key": "AQ.Ab8" + "1" * 30, "project": "p1"},
+                        {"name": "k2", "key": "AQ.Ab8" + "2" * 30, "project": "p2"},
                     ]
                 }
             ),

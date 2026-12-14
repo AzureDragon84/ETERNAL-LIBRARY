@@ -94,10 +94,7 @@ def llm_smoke(
     parsed = parse_key_lines(f"key1={fake_key},project-a\n{fake_key}\nnot-a-key")
     check(
         "key parser",
-        len(parsed["added"]) == 1
-        and parsed["duplicates"] == 1
-        and parsed["invalid"] == 1
-        and parsed["retired"] == 0,
+        len(parsed["added"]) == 1 and parsed["duplicates"] == 1 and parsed["invalid"] == 1,
     )
 
     aq_key = "AQ." + "Ab8RN6" + "y" * 30

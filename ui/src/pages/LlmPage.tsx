@@ -245,7 +245,6 @@ function KeysPanel({
       const parts = [
         `Added ${formatCount(result.added.length)} key${result.added.length === 1 ? "" : "s"}`,
       ];
-      if (result.retired) parts.push(`${formatCount(result.retired)} old AIza skipped`);
       if (result.duplicates) parts.push(`${formatCount(result.duplicates)} duplicate`);
       if (result.invalid) parts.push(`${formatCount(result.invalid)} invalid`);
       parts.push(`${formatCount(result.total)} total`);
@@ -390,13 +389,6 @@ function KeysPanel({
                             ) : disabledKeys.has(key.name) ? (
                               <span className="ml-2 rounded-full border border-rust/30 bg-rust/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-rust-deep">
                                 disabled
-                              </span>
-                            ) : key.retired ? (
-                              <span
-                                className="ml-2 rounded-full border border-rust/30 bg-rust/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-rust-deep"
-                                title="Google stopped issuing AIza keys; the pool ignores this one."
-                              >
-                                retired
                               </span>
                             ) : null}
                           </td>

@@ -15,8 +15,6 @@ export type LlmKey = {
   disabled_until?: string;
   /** Why the key is paused, e.g. the provider quota message. */
   note?: string;
-  /** True for an old AIza key; the pool ignores it. */
-  retired?: boolean;
 };
 
 export type LlmKeysResponse = {
@@ -29,8 +27,6 @@ export type LlmAddKeysResponse = {
   added: string[];
   duplicates: number;
   invalid: number;
-  /** Old AIza keys that were skipped. */
-  retired: number;
   total: number;
 };
 

@@ -51,20 +51,18 @@ class EnvKeyTest(unittest.TestCase):
 
 
 class AcceptedKeyFormTest(unittest.TestCase):
-    def test_old_aiza_keys_are_counted_as_retired_and_not_stored(self) -> None:
+    def test_old_aiza_keys_are_rejected(self) -> None:
         parsed = parse_key_lines(f"{_OLD_KEY}\n{_FILE_KEY}\nnot-a-key")
         self.assertEqual([item["key"] for item in parsed["added"]], [_FILE_KEY])
-        self.assertEqual(parsed["retired"], 1)
-        self.assertEqual(parsed["invalid"], 1)
+        self.assertEqual(parsed["invalid"], 2)
 
         with tempfile.TemporaryDirectory() as folder:
             store = KeyStore(Path(folder) / "keys.json")
-            added = store.add_text(f"old={_OLD_KEY}")
-            self.assertEqual(added["added"], [])
-            self.assertEqual(added["retired"], 1)
-            self.assertEqual(added["total"], 0)
+            self.assertEqual(store.add_text(f"old={_OLD_KEY}")["added"], [])
+            self.assertEqual(store.raw(), [])
+            self.assertEqual(store.list(), [])
 
-    def test_stored_aiza_key_is_listed_as_retired_and_never_used(self) -> None:
+    def test_stored_aiza_key_is_never_used(self) -> None:
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / "keys.json"
             path.write_text(
@@ -73,13 +71,11 @@ class AcceptedKeyFormTest(unittest.TestCase):
             )
             store = KeyStore(path)
             self.assertEqual(store.raw(), [])
-            rows = store.list()
-            self.assertEqual([(row["name"], row["retired"]) for row in rows], [("old", True)])
+            self.assertEqual(store.list(), [])
 
             added = store.add_text(_FILE_KEY)
             self.assertEqual(added["added"], ["key2"])
             self.assertEqual(added["total"], 1)
-            self.assertEqual([row["retired"] for row in store.list()], [False, True])
 
 
 if __name__ == "__main__":

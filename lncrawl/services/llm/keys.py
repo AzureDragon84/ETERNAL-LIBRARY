@@ -2,9 +2,9 @@
 
 Keys are grouped by GCP project, because a project is what a quota belongs to:
 `KEY,projectA`, `NAME=KEY,projectA`, or a bare `KEY`. Only `AQ.Ab…` keys are
-accepted: Google retired the old `AIza…` traffic keys, so they are counted and
-never used. A bare key gets its own project (`p1`, `p2`, …), so several bare
-keys never collapse into one quota unit. The file is JSON in the app data
+accepted; the old `AIza…` keys are not, because Google retired them. A bare key
+gets its own project (`p1`, `p2`, …), so several bare keys never collapse into
+one quota unit. The file is JSON in the app data
 directory and is created with 0600 permissions. Nothing here logs a key.
 """
 
@@ -18,9 +18,8 @@ import re
 import threading
 from typing import Any, Dict, List, Optional
 
-# Google AI Studio issues auth keys only, in the `AQ.Ab…` form. The old
-# `AIza…` traffic keys are retired: they are counted, shown as retired and
-# never used. Anything else (URLs, prose) is rejected as invalid.
+# Google AI Studio issues auth keys only, in the `AQ.Ab…` form. Anything
+# else, the retired `AIza…` keys included, is rejected before it is stored.
 KEY_RE = re.compile(r"^AQ\.[0-9A-Za-z_.\-]{20,}$")
 _NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 
@@ -80,7 +79,6 @@ def parse_key_lines(text: str) -> Dict[str, Any]:
     entries: List[Dict[str, str]] = []
     duplicates = 0
     invalid = 0
-    retired = 0
     seen = set()
     for raw in (text or "").splitlines():
         line = raw.strip()
@@ -92,9 +90,6 @@ def parse_key_lines(text: str) -> Dict[str, Any]:
             name = name.strip()
         key, _, label = line.partition(",")
         key, label = key.strip(), label.strip()
-        if key.startswith("AIza"):
-            retired += 1
-            continue
         if not KEY_RE.fullmatch(key):
             invalid += 1
             continue
@@ -105,12 +100,7 @@ def parse_key_lines(text: str) -> Dict[str, Any]:
         # Name and project defaults are assigned in `add_text`, where the
         # existing store is known and uniqueness can be enforced.
         entries.append({"name": name, "key": key, "project": label})
-    return {
-        "added": entries,
-        "duplicates": duplicates,
-        "invalid": invalid,
-        "retired": retired,
-    }
+    return {"added": entries, "duplicates": duplicates, "invalid": invalid}
 
 
 def unique_name(name: str, taken: set) -> str:
@@ -166,14 +156,6 @@ class KeyStore:
                 )
         return entries
 
-    def _retired(self) -> List[Dict[str, str]]:
-        """Stored entries the pool ignores because they are not `AQ.Ab…` keys."""
-        return [
-            item
-            for item in self._load()
-            if not KEY_RE.fullmatch(str(item.get("key") or ""))
-        ]
-
     def _save(self, entries: List[Dict[str, str]]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".json.tmp")
@@ -192,15 +174,10 @@ class KeyStore:
             return self._all()
 
     def list(self) -> List[Dict[str, Any]]:
-        """Masked entries for the API and the dashboard.
-
-        A retired `AIza…` key stays in the list with `retired` set, so the
-        dashboard shows why the pool ignores it.
-        """
+        """Masked entries for the API and the dashboard."""
         with self._lock:
             env_names = {item["name"] for item in self._env()}
-            entries = [(item, False) for item in self._all()]
-            entries += [(item, True) for item in self._retired()]
+            entries = self._all()
         return [
             {
                 "name": item["name"],
@@ -209,9 +186,8 @@ class KeyStore:
                 "source": "env" if item["name"] in env_names else "file",
                 "disabled_until": item.get("disabled_until") or "",
                 "note": item.get("note") or "",
-                "retired": retired,
             }
-            for item, retired in entries
+            for item in entries
         ]
 
     def find(self, name: str) -> Optional[Dict[str, str]]:
@@ -261,7 +237,6 @@ class KeyStore:
             "added": added,
             "duplicates": duplicates,
             "invalid": parsed["invalid"],
-            "retired": parsed["retired"],
             "total": total,
         }
 
