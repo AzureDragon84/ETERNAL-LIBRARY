@@ -1384,6 +1384,11 @@ class JobService:
                     "Start it again from Requests.",
                     {"interrupted": True},
                 )
+                # A batch child that never ran still points at this job as its
+                # root. Left pending, the runner can neither skip it (the root
+                # is not done) nor cancel it as dangling (the root is done), so
+                # it waits forever. Cancel the subtree that never started.
+                self._cancel_down(sess, job.id, False)
             sess.commit()
 
         if jobs:
