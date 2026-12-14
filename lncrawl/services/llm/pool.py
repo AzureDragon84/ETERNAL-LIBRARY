@@ -46,6 +46,7 @@ from .gemini import (
 )
 from .keys import KeyStore, mask, until_epoch
 from .ledger import Ledger
+from .slots import SlotTimeout
 
 logger = logging.getLogger(__name__)
 
@@ -614,10 +615,13 @@ class KeyPool:
             attempt_timeout = limits.timeout
             if deadline is not None:
                 attempt_timeout = max(1.0, min(limits.timeout, deadline - time.monotonic()))
+            # The slot queue must not outlive the request deadline: waiting for
+            # quota and then for a slot count against the same clock.
+            slot_wait = None if deadline is None else max(0.0, deadline - time.monotonic())
             try:
                 gate = self.slots
                 if gate is not None:
-                    gate.acquire(self._slot_capacity(), task, signal)
+                    gate.acquire(self._slot_capacity(), task, signal, slot_wait)
                 try:
                     result = self.sender(
                         entry["key"],
@@ -633,6 +637,10 @@ class KeyPool:
                 finally:
                     if gate is not None:
                         gate.release(task)
+            except SlotTimeout as error:
+                fail("SlotTimeout")
+                logger.warning("llm %s waited for a slot too long: %s", task, error)
+                raise LLMError(_timeout_message(float(timeout or 0)))
             except QuotaError as error:
                 last_error = error
                 fail("QuotaError")

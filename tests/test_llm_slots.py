@@ -1,8 +1,9 @@
 import threading
+import time
 import unittest
 
 from lncrawl.exceptions import AbortedException
-from lncrawl.services.llm.slots import RequestSlots
+from lncrawl.services.llm.slots import RequestSlots, SlotTimeout
 
 
 class RequestSlotTests(unittest.TestCase):
@@ -47,6 +48,21 @@ class RequestSlotTests(unittest.TestCase):
                 slots.acquire(1, "summary", signal)
         finally:
             slots.release("glossary")
+        snapshot = slots.snapshot()
+        self.assertEqual(snapshot["in_flight"], 0)
+        self.assertEqual(snapshot["waiting"], 0)
+
+    def test_a_slot_wait_ends_at_the_timeout(self) -> None:
+        slots = RequestSlots()
+        slots.acquire(1, "translate")
+        started = time.monotonic()
+        try:
+            with self.assertRaises(SlotTimeout):
+                slots.acquire(1, "summary", timeout=0.2)
+        finally:
+            slots.release("translate")
+
+        self.assertLess(time.monotonic() - started, 1.0)
         snapshot = slots.snapshot()
         self.assertEqual(snapshot["in_flight"], 0)
         self.assertEqual(snapshot["waiting"], 0)

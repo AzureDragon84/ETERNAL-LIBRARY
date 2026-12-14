@@ -10,12 +10,16 @@ from __future__ import annotations
 
 import threading
 import time
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from ...exceptions import AbortedException
 
 # How often a waiting request looks at its stop signal.
 _POLL = 0.1
+
+
+class SlotTimeout(RuntimeError):
+    """A request hit its deadline while queueing for a slot."""
 
 
 class RequestSlots:
@@ -28,9 +32,16 @@ class RequestSlots:
         self._peak = 0
         self._by_task: Dict[str, int] = {}
 
-    def acquire(self, capacity: int, task: str, signal=None) -> None:
-        """Wait for a free slot, then take it. `capacity` is re-read each call."""
+    def acquire(
+        self, capacity: int, task: str, signal=None, timeout: Optional[float] = None
+    ) -> None:
+        """Wait for a free slot, then take it. `capacity` is re-read each call.
+
+        `timeout` bounds the wait to what is left of the caller's request
+        deadline: a request must not pass its deadline while it queues here.
+        """
         limit = max(1, int(capacity))
+        deadline = None if timeout is None else time.monotonic() + max(0.0, float(timeout))
         with self._lock:
             self._waiting += 1
         try:
@@ -44,6 +55,10 @@ class RequestSlots:
                         return
                 if signal is not None and signal.is_set():
                     raise AbortedException("Stopped while waiting for a model request slot")
+                if deadline is not None and time.monotonic() >= deadline:
+                    raise SlotTimeout(
+                        f"No model request slot opened within {max(0.0, float(timeout or 0))}s"
+                    )
                 time.sleep(_POLL)
         except BaseException:
             with self._lock:

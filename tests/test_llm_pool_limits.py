@@ -74,6 +74,23 @@ class SlotGateTest(unittest.TestCase):
         self.assertEqual(peak, 1)
         self.assertEqual(pool.slots.snapshot()["in_flight"], 0)
 
+    def test_the_slot_wait_ends_at_the_request_deadline(self):
+        pool = _pool()
+        pool.slots = RequestSlots()
+        pool.capacity_for = lambda: 1
+        pool.slots.acquire(1, "other")
+
+        started = time.monotonic()
+        try:
+            with self.assertRaises(LLMError) as caught:
+                pool.generate("translate", "system", "prompt", timeout=0.4)
+        finally:
+            pool.slots.release("other")
+
+        self.assertLess(time.monotonic() - started, 1.5)
+        self.assertIn("did not answer within 0.4s", str(caught.exception))
+        self.assertEqual(pool.slots.snapshot()["in_flight"], 0)
+
     def test_a_failed_send_gives_the_slot_back(self):
         def broken(*args, **kwargs):
             raise ProviderError("boom")
