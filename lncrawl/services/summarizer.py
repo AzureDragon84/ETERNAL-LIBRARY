@@ -53,13 +53,14 @@ SUMMARY_SYSTEM = (
 # A blocked prompt, a rejected key or a capped pool cannot improve by retrying
 # the same request a few seconds later.
 _NON_RETRYABLE = (RequestError, ModelError, AuthError, RateLimitedError, LLMError)
-# Summaries are interactive too: report a rate cap instead of leaving the job at
-# 0% while the pool sleeps out a minute window.
-SUMMARY_MAX_WAIT = 30.0
+# A summary waits out a short cap the same way a chapter does: the minute
+# window is about 60s, so the budget covers one window plus the send. A cap that
+# is longer than that is reported at once.
+SUMMARY_MAX_WAIT = 75.0
 # A summary generally takes longer than a chapter, but a stalled connection must
 # still fail with a clear message instead of holding the job for the full
-# background timeout.
-SUMMARY_TIMEOUT = 120.0
+# background timeout. The budget also covers one short cap wait.
+SUMMARY_TIMEOUT = 180.0
 # A full glossary can hold thousands of terms; a request prompt must stay small.
 MAX_GLOSSARY_TERMS = 120
 

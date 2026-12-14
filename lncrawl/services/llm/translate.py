@@ -17,25 +17,27 @@ import html as html_lib
 import logging
 import math
 import re
+import time
 from typing import Any, Dict, List, Optional
 
 from bs4 import BeautifulSoup
 
 from .estimate import DEFAULT_REQUEST_TOKENS, translation_tokens
-from .gemini import ChatResult
+from .gemini import ChatResult, LLMError
 from .prompts import chunk_prompt, glossary_lines, system_prompt
 
 logger = logging.getLogger(__name__)
 
 CJK_RE = re.compile(r"[\u3000-\u9fff\uff00-\uffef]")
 
-# A chapter translation is interactive: if every project is capped, report it
-# after half a minute instead of sleeping out the minute window and leaving the
-# job at 0%. RPD exhaustion errors immediately; only short caps ever wait.
-CHAPTER_MAX_WAIT = 30.0
-# Total wall clock for one chapter request, including every project attempt: a
-# stalled provider connection must not hold the job at 0% for 300s.
-CHAPTER_TIMEOUT = 90.0
+# A chapter translation waits out a short cap: the minute window is about
+# 60s, so the budget covers one window plus the send. Only short caps ever
+# wait; RPD exhaustion errors immediately.
+CHAPTER_MAX_WAIT = 75.0
+# Total wall clock for one chapter, shared by the truncation retries: the
+# quota wait and the send of every try count against it. A stalled provider
+# connection or a capped pool must not hold the job at 0% for minutes.
+CHAPTER_TIMEOUT = 150.0
 TITLE_RE = re.compile(r"^\s*TITLE:[ \t]*(.*?)\s*(?:\n|$)", re.I)
 
 
@@ -152,9 +154,21 @@ def _generate(
     reserve_tokens: Optional[int] = None,
     model: Optional[str] = None,
 ) -> tuple:
-    """One whole request, retried only when the answer is clearly truncated."""
+    """One whole request, retried only when the answer is clearly truncated.
+
+    The tries share one time budget: the quota wait and the send of every try
+    count against `CHAPTER_TIMEOUT`. A capped pool plus a short answer cannot
+    hold one chapter for three full timeouts.
+    """
+    deadline = time.monotonic() + CHAPTER_TIMEOUT
     last = ""
-    for _ in range(3):
+    for attempt in range(1, 4):
+        left = deadline - time.monotonic()
+        if left <= 1.0:
+            raise LLMError(
+                f"Chapter ran out of time before try {attempt} of 3 "
+                f"({len(last)} chars for {cjk} CJK so far)."
+            )
         result: ChatResult = pool.generate(
             task,
             system,
@@ -162,8 +176,8 @@ def _generate(
             signal=signal,
             reserve_tokens=reserve_tokens,
             model=model,
-            max_wait=CHAPTER_MAX_WAIT,
-            timeout=CHAPTER_TIMEOUT,
+            max_wait=min(CHAPTER_MAX_WAIT, left),
+            timeout=left,
             **(meta or {}),
         )
         body = (result.text or "").strip()
