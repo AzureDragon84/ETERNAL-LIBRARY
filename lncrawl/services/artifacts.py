@@ -118,15 +118,6 @@ class ArtifactService:
             sess.commit()
             return True
 
-    def get_epub(self, depends_on_job_id: str) -> Artifact:
-        with ctx.db.session() as sess:
-            artifact = sess.exec(
-                sq.select(Artifact).where(Artifact.job_id == depends_on_job_id)
-            ).first()
-            if not artifact or not artifact.is_available:
-                raise ServerErrors.no_epub_file
-            return artifact
-
     def list_latest(
         self,
         novel_id: str,
@@ -163,23 +154,6 @@ class ArtifactService:
                 .order_by(sq.asc(Artifact.format))
             ).all()
             return list(rows)
-
-    def get_latest(
-        self,
-        novel_id: str,
-        format: OutputFormat,
-        volume: Optional[int] = None,
-    ) -> Optional[Artifact]:
-        with ctx.db.session() as sess:
-            artifact = sess.exec(
-                sq.select(Artifact)
-                .where(Artifact.novel_id == novel_id)
-                .where(Artifact.format == format)
-                .where(self._volume_filter(volume))
-                .order_by(sq.desc(Artifact.updated_at))
-                .limit(1)
-            ).first()
-            return artifact
 
     @staticmethod
     def _volume_filter(volume: Optional[int]):

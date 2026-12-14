@@ -489,13 +489,3 @@ class NarrationService:
 
     def close(self) -> None:
         pass
-
-
-def apply_voice_defaults() -> Dict[str, str]:
-    cfg = ctx.config.translator
-    return {
-        "voice": cfg.narration_voice,
-        "system_voice": cfg.narration_system_voice,
-        "rate": cfg.narration_rate,
-        "pitch": cfg.narration_pitch,
-    }

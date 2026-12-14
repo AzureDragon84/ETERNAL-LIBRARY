@@ -21,17 +21,6 @@ class Logger:
     def is_info(self) -> bool:
         return self.is_debug or self.level == logging.INFO
 
-    @property
-    def is_warn(self) -> bool:
-        return self.is_info or self.level == logging.WARN
-
-    @property
-    def has_exception(self) -> bool:
-        try:
-            return sys.exc_info()[1] is not None
-        except Exception:
-            return False
-
     def setup(self, level: Union[int, str, None] = None) -> None:
         if level is None:
             level = int(os.getenv("LNCRAWL_LOG_LEVEL", "0"))

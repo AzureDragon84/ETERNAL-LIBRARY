@@ -33,10 +33,6 @@ export function novelAuthor(novel: Pick<Novel, "authors">): string | null {
   return novel.authors?.trim() || null;
 }
 
-export function novelSynopsis(novel: Pick<Novel, "synopsis">): string | null {
-  return novel.synopsis?.trim() || null;
-}
-
 export function novelLanguage(novel: Pick<Novel, "language">): string {
   return languageLabel(novel.language);
 }

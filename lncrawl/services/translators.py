@@ -43,7 +43,6 @@ from .llm.translate import (
 
 logger = logging.getLogger(__name__)
 
-_PREV_TAIL_CHARS = 500
 _CJK_RE = re.compile(r"[\u3000-\u9fff\uff00-\uffef]")
 
 # A malformed scrape is retried; a blocked or rejected prompt is not.
@@ -138,24 +137,6 @@ class TranslationService:
         terms = dict(row.terms or {})
         return terms, glossary_service.live_versions(terms, row.extra)
 
-    def _previous_chapter_tail(self, chapter: Chapter, target) -> Optional[str]:
-        if chapter.serial <= 1:
-            return None
-        with ctx.db.session() as sess:
-            prev = sess.exec(
-                sq.select(ChapterTranslation).where(
-                    sq.col(ChapterTranslation.novel_id) == chapter.novel_id,
-                    sq.col(ChapterTranslation.chapter_serial) == chapter.serial - 1,
-                    sq.col(ChapterTranslation.language) == _code(target),
-                )
-            ).first()
-        if not prev or not prev.is_available:
-            return None
-        try:
-            text = html_to_text(ctx.files.load_text(prev.content_file))
-        except Exception:
-            return None
-        return text[-_PREV_TAIL_CHARS:] if text else None
 
     def _text(self, value: str, signal, source: Optional[str], target: str) -> str:
         return translate_plain(

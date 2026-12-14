@@ -1,4 +1,4 @@
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ApiError, apiFetch } from "@/api/client";
 import type { Job } from "@/api/jobs";
@@ -250,8 +250,6 @@ export type GlossaryBuildOptions = {
   model?: string;
 };
 
-export type JobWithExtra = Job & { extra?: Record<string, unknown> };
-
 export const workspaceKeys = {
   all: ["novel-workspace"] as const,
   detail: (novelId: string, language: string | null) =>
@@ -345,33 +343,6 @@ export function useNovelCoverage(novelId: string | undefined, language: string |
     },
     enabled: Boolean(novelId),
     staleTime: 15_000,
-  });
-}
-
-export function useNovelSummaries(
-  novelId: string | undefined,
-  language: string,
-  profile: string | null,
-  offset: number,
-  limit: number,
-  enabled = true,
-) {
-  return useQuery<NovelSummaryPage>({
-    queryKey: workspaceKeys.summaries(novelId ?? "", language, profile, offset, limit),
-    queryFn: () => {
-      if (!novelId) throw new Error("Missing novel id");
-      const query = new URLSearchParams({
-        novel_id: novelId,
-        language,
-        offset: String(offset),
-        limit: String(limit),
-      });
-      if (profile) query.set("profile", profile);
-      return apiFetch<NovelSummaryPage>(`/assist/summaries?${query.toString()}`);
-    },
-    enabled: Boolean(novelId && enabled),
-    placeholderData: keepPreviousData,
-    staleTime: 10_000,
   });
 }
 

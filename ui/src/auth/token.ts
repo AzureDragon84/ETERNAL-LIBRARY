@@ -34,14 +34,6 @@ export function setToken(token: string | null) {
   notify(token);
 }
 
-export function getRefreshToken(): string | null {
-  try {
-    return window.localStorage.getItem(REFRESH_KEY);
-  } catch {
-    return null;
-  }
-}
-
 export function setRefreshToken(token: string | null) {
   try {
     if (token) window.localStorage.setItem(REFRESH_KEY, token);

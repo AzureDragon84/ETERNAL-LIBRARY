@@ -179,23 +179,6 @@ class Novel(_ModelBox):
         self.chapters = chapters
         super().__init__(**kwargs)
 
-    def add_volume(
-        self,
-        id: Optional[int] = None,
-        title: str = "",
-        **kwargs: Any,
-    ) -> Volume:
-        if id is None:
-            id = len(self.volumes) + 1
-        volume = Volume(
-            id=id,
-            title=title,
-            crawler_version=self.crawler_version,
-            **kwargs,
-        )
-        self.volumes.append(volume)
-        return volume
-
     def add_chapter(
         self,
         id: Optional[int] = None,

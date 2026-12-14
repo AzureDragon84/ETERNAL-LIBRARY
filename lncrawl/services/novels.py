@@ -1736,7 +1736,3 @@ class NovelService:
     def find_by_url(self, novel_url: str) -> Optional[Novel]:
         with ctx.db.session() as sess:
             return sess.exec(sq.select(Novel).where(Novel.url == novel_url)).first()
-
-    def find_by_slug(self, slug: str) -> Optional[Novel]:
-        with ctx.db.session() as sess:
-            return sess.exec(sq.select(Novel).where(sq.col(Novel.slug) == slug)).first()

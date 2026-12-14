@@ -1270,15 +1270,6 @@ class CrawlerConfig(_Section):
         self._set("archive_max_age", _at_least("archive_max_age", v, 0.0))
 
     @property
-    def index_file_download_url(self) -> str:
-        """Sources Index Download URL.
-
-        Where the app downloads the official list of site sources from. This is built in and does
-        not appear in your settings file.
-        """
-        return "https://raw.githubusercontent.com/lncrawl/lightnovel-crawler/dev/sources/_index.zip"
-
-    @property
     def runner_concurrency(self) -> int:
         """Runner Concurrency.
 
