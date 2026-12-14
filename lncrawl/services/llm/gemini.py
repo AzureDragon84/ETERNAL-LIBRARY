@@ -2,7 +2,8 @@
 
 The key travels in `x-goog-api-key`, not as a Bearer token: the
 OpenAI-compatible layer rejects `AQ.`-prefixed keys, while the native endpoint
-accepts both `AQ.` and `AIza…` keys.
+takes them. Google AI Studio issues only `AQ.Ab…` keys now, so the key store
+keeps that form alone.
 
 Only the system instruction, the user text and the generation config are sent.
 Usage comes from `usageMetadata`, so the ledger later records real tokens rather

@@ -1,4 +1,4 @@
-"""Regression tests for read-only Gemini keys supplied by the environment."""
+"""Regression tests for the Gemini key store and its accepted key form."""
 
 import json
 import os
@@ -7,10 +7,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from lncrawl.services.llm.keys import KeyStore, env_entries
+from lncrawl.services.llm.keys import KeyStore, env_entries, parse_key_lines
 
-_ENV_KEY = "AIza" + ("A" * 28)
-_FILE_KEY = "AIza" + ("B" * 28)
+_ENV_KEY = "AQ.Ab8" + ("A" * 30)
+_FILE_KEY = "AQ.Ab8" + ("B" * 30)
+_OLD_KEY = "AIza" + ("C" * 30)
 
 
 class EnvKeyTest(unittest.TestCase):
@@ -47,6 +48,38 @@ class EnvKeyTest(unittest.TestCase):
         with patch.dict(os.environ, {"GEMINI_API_KEY": _ENV_KEY}, clear=True):
             entries = env_entries()
         self.assertEqual(entries, [{"name": "env1", "key": _ENV_KEY, "project": "env1"}])
+
+
+class AcceptedKeyFormTest(unittest.TestCase):
+    def test_old_aiza_keys_are_counted_as_retired_and_not_stored(self) -> None:
+        parsed = parse_key_lines(f"{_OLD_KEY}\n{_FILE_KEY}\nnot-a-key")
+        self.assertEqual([item["key"] for item in parsed["added"]], [_FILE_KEY])
+        self.assertEqual(parsed["retired"], 1)
+        self.assertEqual(parsed["invalid"], 1)
+
+        with tempfile.TemporaryDirectory() as folder:
+            store = KeyStore(Path(folder) / "keys.json")
+            added = store.add_text(f"old={_OLD_KEY}")
+            self.assertEqual(added["added"], [])
+            self.assertEqual(added["retired"], 1)
+            self.assertEqual(added["total"], 0)
+
+    def test_stored_aiza_key_is_listed_as_retired_and_never_used(self) -> None:
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "keys.json"
+            path.write_text(
+                json.dumps({"keys": [{"name": "old", "key": _OLD_KEY, "project": "p1"}]}),
+                encoding="utf-8",
+            )
+            store = KeyStore(path)
+            self.assertEqual(store.raw(), [])
+            rows = store.list()
+            self.assertEqual([(row["name"], row["retired"]) for row in rows], [("old", True)])
+
+            added = store.add_text(_FILE_KEY)
+            self.assertEqual(added["added"], ["key2"])
+            self.assertEqual(added["total"], 1)
+            self.assertEqual([row["retired"] for row in store.list()], [False, True])
 
 
 if __name__ == "__main__":

@@ -245,6 +245,8 @@ function KeysPanel({
       const parts = [
         `Added ${formatCount(result.added.length)} key${result.added.length === 1 ? "" : "s"}`,
       ];
+      if (result.retired)
+        parts.push(`${formatCount(result.retired)} AIza ${result.retired === 1 ? "key" : "keys"} skipped`);
       if (result.duplicates) parts.push(`${formatCount(result.duplicates)} duplicate`);
       if (result.invalid) parts.push(`${formatCount(result.invalid)} invalid`);
       parts.push(`${formatCount(result.total)} total`);
@@ -306,14 +308,14 @@ function KeysPanel({
     <>
       <Panel
         title="API keys"
-        description="One key per line: AIza…, AIza…,project-a, or NAME=AIza…,project-a. Keys in the same GCP project share one quota."
+        description="One key per line: AQ.Ab8…, AQ.Ab8…,project-a, or NAME=AQ.Ab8…,project-a. Google stopped issuing AIza… keys, so this panel rejects them. Keys in the same GCP project share one quota."
       >
         <Textarea
           label="Add keys"
           value={text}
           onChange={(event) => setText(event.target.value)}
           rows={5}
-          placeholder={"key1=AIza…,project-a\nAIza…,project-b"}
+          placeholder={"key1=AQ.Ab8…,project-a\nAQ.Ab8…,project-b"}
           spellCheck={false}
           className="font-mono text-xs"
           disabled={addKeys.isPending}
@@ -389,6 +391,13 @@ function KeysPanel({
                             ) : disabledKeys.has(key.name) ? (
                               <span className="ml-2 rounded-full border border-rust/30 bg-rust/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-rust-deep">
                                 disabled
+                              </span>
+                            ) : key.retired ? (
+                              <span
+                                className="ml-2 rounded-full border border-rust/30 bg-rust/5 px-1.5 py-0.5 text-[9px] uppercase tracking-wide text-rust-deep"
+                                title="Google stopped issuing AIza keys; the pool ignores this one."
+                              >
+                                retired
                               </span>
                             ) : null}
                           </td>

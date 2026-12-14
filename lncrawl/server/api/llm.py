@@ -22,7 +22,8 @@ class KeysRequest(BaseModel):
     text: str = Field(
         default="",
         description=(
-            "One key per line: AIza..., AQ.Ab8..., KEY,projectA, NAME=KEY,projectA. "
+            "One key per line: AQ.Ab8..., KEY,projectA, NAME=KEY,projectA. "
+            "Google stopped issuing AIza... keys, so they are rejected here. "
             "A bare key gets its own project (p1, p2, ...), so each one has its own quota."
         ),
     )

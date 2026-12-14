@@ -1,10 +1,11 @@
 """API-key store for the Gemini pool (notebook step 4).
 
 Keys are grouped by GCP project, because a project is what a quota belongs to:
-`KEY,projectA`, `NAME=KEY,projectA`, or a bare `KEY`. Both key formats are
-accepted: classic `AIza…` keys and the new `AQ.…` keys. A bare key gets its own
-project (`p1`, `p2`, …), so several bare keys never collapse into one quota
-unit. The file is JSON in the app data directory and is created with 0600
+`KEY,projectA`, `NAME=KEY,projectA`, or a bare `KEY`. Only the auth-key form
+Google issues today is accepted: `AQ.Ab…`. The old `AIza…` traffic keys are
+retired, so the store counts them and the pool never sends one. A bare key gets
+its own project (`p1`, `p2`, …), so several bare keys never collapse into one
+quota unit. The file is JSON in the app data directory and is created with 0600
 permissions. Nothing in this module logs a key.
 """
 
@@ -18,9 +19,11 @@ import re
 import threading
 from typing import Any, Dict, List, Optional
 
-# `AIza` keys are alphanumeric; `AQ.` keys contain dots after the prefix.
-# Anything else (URLs, prose) is rejected before it reaches the store.
-KEY_RE = re.compile(r"^(?:AIza[0-9A-Za-z_\-]{20,}|AQ\.[0-9A-Za-z_.\-]{20,})$")
+# Google AI Studio issues auth keys only, in the `AQ.Ab…` form. The old
+# `AIza…` traffic keys are retired: they are counted, listed as retired and
+# never used. Anything else (URLs, prose) is rejected as invalid.
+KEY_RE = re.compile(r"^AQ\.[0-9A-Za-z_.\-]{20,}$")
+LEGACY_RE = re.compile(r"^AIza[0-9A-Za-z_\-]{20,}$")
 _NAME_RE = re.compile(r"[^A-Za-z0-9_.-]+")
 
 # Project settings inject the Gemini pool as one comma-separated value. Keep the
@@ -79,6 +82,7 @@ def parse_key_lines(text: str) -> Dict[str, Any]:
     entries: List[Dict[str, str]] = []
     duplicates = 0
     invalid = 0
+    retired = 0
     seen = set()
     for raw in (text or "").splitlines():
         line = raw.strip()
@@ -90,6 +94,9 @@ def parse_key_lines(text: str) -> Dict[str, Any]:
             name = name.strip()
         key, _, label = line.partition(",")
         key, label = key.strip(), label.strip()
+        if LEGACY_RE.fullmatch(key):
+            retired += 1
+            continue
         if len(key) < 20 or not KEY_RE.fullmatch(key):
             invalid += 1
             continue
@@ -100,7 +107,12 @@ def parse_key_lines(text: str) -> Dict[str, Any]:
         # Name and project defaults are assigned in `add_text`, where the
         # existing store is known and uniqueness can be enforced.
         entries.append({"name": name, "key": key, "project": label})
-    return {"added": entries, "duplicates": duplicates, "invalid": invalid}
+    return {
+        "added": entries,
+        "duplicates": duplicates,
+        "invalid": invalid,
+        "retired": retired,
+    }
 
 
 def unique_name(name: str, taken: set) -> str:
@@ -127,7 +139,7 @@ class KeyStore:
         seen = set()
         for item in self._env() + self._load():
             key = item.get("key")
-            if not key or key in seen:
+            if not key or key in seen or not KEY_RE.fullmatch(key):
                 continue
             seen.add(key)
             entries.append(item)
@@ -156,6 +168,14 @@ class KeyStore:
                 )
         return entries
 
+    def _retired(self) -> List[Dict[str, str]]:
+        """Stored entries in the old `AIza…` form; shown, never used."""
+        return [
+            item
+            for item in self._load()
+            if not KEY_RE.fullmatch(str(item.get("key") or ""))
+        ]
+
     def _save(self, entries: List[Dict[str, str]]) -> None:
         self.path.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.path.with_suffix(".json.tmp")
@@ -174,10 +194,15 @@ class KeyStore:
             return self._all()
 
     def list(self) -> List[Dict[str, Any]]:
-        """Masked entries for the API and the dashboard."""
+        """Masked entries for the API and the dashboard.
+
+        A retired `AIza…` key stays in the list with `retired` set, so the
+        dashboard shows why the pool ignores it.
+        """
         with self._lock:
             env_names = {item["name"] for item in self._env()}
-            entries = self._all()
+            entries = [(item, False) for item in self._all()]
+            entries += [(item, True) for item in self._retired()]
         return [
             {
                 "name": item["name"],
@@ -186,8 +211,9 @@ class KeyStore:
                 "source": "env" if item["name"] in env_names else "file",
                 "disabled_until": item.get("disabled_until") or "",
                 "note": item.get("note") or "",
+                "retired": retired,
             }
-            for item in entries
+            for item, retired in entries
         ]
 
     def find(self, name: str) -> Optional[Dict[str, str]]:
@@ -237,6 +263,7 @@ class KeyStore:
             "added": added,
             "duplicates": duplicates,
             "invalid": parsed["invalid"],
+            "retired": parsed["retired"],
             "total": total,
         }
 

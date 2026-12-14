@@ -90,15 +90,18 @@ def llm_smoke(
     def skip(name: str, detail: str = "") -> None:
         typer.echo(f"SKIP  {name}{(' — ' + detail) if detail else ''}")
 
-    fake_key = "AIza" + "x" * 32
+    fake_key = "AQ.Ab8" + "x" * 30
     parsed = parse_key_lines(f"key1={fake_key},project-a\n{fake_key}\nnot-a-key")
     check(
         "key parser",
-        len(parsed["added"]) == 1 and parsed["duplicates"] == 1 and parsed["invalid"] == 1,
+        len(parsed["added"]) == 1
+        and parsed["duplicates"] == 1
+        and parsed["invalid"] == 1
+        and parsed["retired"] == 0,
     )
 
     aq_key = "AQ." + "Ab8RN6" + "y" * 30
-    other_key = "AIza" + "z" * 32
+    other_key = "AQ.Ab8" + "z" * 30
     with tempfile.TemporaryDirectory() as tmp:
         store = KeyStore(Path(tmp) / "keys.json")
         added = store.add_text(f"{aq_key}\n{other_key}\n{aq_key}\nnot-a-key")
@@ -112,7 +115,7 @@ def llm_smoke(
             f"projects={[item['project'] for item in rows]}",
         )
 
-        labeled = "AIza" + "q" * 32
+        labeled = "AQ.Ab8" + "q" * 30
         store.add_text(f"named={labeled},proj-a")
         last = store.raw()[-1]
         check(
@@ -137,8 +140,8 @@ def llm_smoke(
         SQLModel.metadata.create_all(engine)
         ledger = Ledger(lambda: Session(engine))
 
-        key_a = "AIza" + "a" * 32
-        key_b = "AIza" + "b" * 32
+        key_a = "AQ.Ab8" + "a" * 30
+        key_b = "AQ.Ab8" + "b" * 30
         store = KeyStore(Path(tmp) / "keys.json")
         store.add_text(f"{key_a}\n{key_b}")
         projects = {key_a: "p1", key_b: "p2"}
