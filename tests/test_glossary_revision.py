@@ -13,7 +13,14 @@ from unittest.mock import patch
 from sqlmodel import Session, SQLModel, create_engine
 
 from lncrawl.context import ctx
-from lncrawl.dao import LanguageCode, Novel, NovelGlossary
+from lncrawl.dao import (
+    Chapter,
+    ChapterGlossaryStale,
+    ChapterTranslation,
+    LanguageCode,
+    Novel,
+    NovelGlossary,
+)
 from lncrawl.exceptions import ServerError
 from lncrawl.services.novels import NovelService
 from lncrawl.utils.time_utils import current_timestamp
@@ -36,7 +43,13 @@ class GlossaryRevisionTest(unittest.TestCase):
         self.engine = create_engine("sqlite://")
         SQLModel.metadata.create_all(
             self.engine,
-            tables=[Novel.__table__, NovelGlossary.__table__],
+            tables=[
+                Novel.__table__,
+                NovelGlossary.__table__,
+                ChapterGlossaryStale.__table__,
+                ChapterTranslation.__table__,
+                Chapter.__table__,
+            ],
         )
 
         @contextmanager

@@ -21,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 
 ### Added
 
+- **Stored glossary scans and cached batches.** The glossary page reads stored rows, a replay reuses the finished batches, and `llm_workers` sets how many model requests run at once.
 - **Real-key Gemini glossary pipeline.** The glossary job mines a novel, asks the key pool
   in batches, validates every row and writes the prompt-facing map plus rich details
   (`subtype`, `render`, `confidence`, `pinyin`, `pinyin_override`, `merged_into`). Known

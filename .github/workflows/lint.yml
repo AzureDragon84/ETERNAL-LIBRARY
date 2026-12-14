@@ -67,14 +67,17 @@ jobs:
         run: uv run python -m build --wheel --no-isolation
 
       - name: 🧪 Test Installation
-        run: pip install dist/lightnovel_crawler*.whl
+        # Into the uv environment: plain pip targets the runner's own Python and
+        # gives up on this tree with resolution-too-deep. Dependencies are
+        # already there from uv sync.
+        run: uv pip install --no-deps --reinstall dist/lightnovel_crawler*.whl
 
       - name: 🧪 Check lncrawl
-        run: lncrawl -ll sources list
+        run: uv run lncrawl -ll sources list
 
       - name: Detect Database Drift
-        run: lncrawl -ll dev migrate verify
+        run: uv run lncrawl -ll dev migrate verify
 
       - name: 🧪 Test Crawl
         if: ${{ github.event_name == 'workflow_dispatch' || inputs.run_crawl_test == true }}
-        run: lncrawl -ll crawl 'https://novelfull.com/dungeon-defense.html' --first 2 --format epub --noin
+        run: uv run lncrawl -ll crawl 'https://novelfull.com/dungeon-defense.html' --first 2 --format epub --noin

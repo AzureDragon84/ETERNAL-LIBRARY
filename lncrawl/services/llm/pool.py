@@ -55,6 +55,10 @@ _MAX_WAIT = 900.0
 # A wait this long is an exhausted daily quota, not a minute window: report it
 # with the reset time instead of pretending the next slot is imminent.
 _LONG_WAIT = 600.0
+# Give up only after many rounds of refusals. With 12 projects, 60 refusals is
+# five rounds over every key, each one after the wait Google asked for. A slower
+# cap is already stopped by the wait budget below.
+_MAX_QUOTA_HITS = 60
 # Reserve above the estimate so a bad token count cannot overshoot the minute.
 _RESERVE_FACTOR = 1.15
 _MODEL_TASKS = ("translate", "summary")
@@ -267,6 +271,9 @@ class KeyPool:
         self._units: Optional[List[_Unit]] = None
         self._bad: Set[str] = set()
         self._maintained = False
+        # Round-robin position over the projects, so back-to-back requests do
+        # not all land on the first project's quota.
+        self._cursor = 0
 
     # ------------------------------------------------------------------ #
     def reload(self) -> None:
@@ -383,6 +390,8 @@ class KeyPool:
         else:
             reserve = max(1, int(math.ceil(estimate * _RESERVE_FACTOR)))
         attempts = 0
+        # Quota refusals are counted apart: they are waited out, not given up on.
+        quota_hits = 0
         waited = 0.0
         last_error: Optional[Exception] = None
         wait_budget = _MAX_WAIT if max_wait is None else max(0.0, float(max_wait))
@@ -412,6 +421,12 @@ class KeyPool:
             with self.lock:
                 now = time.monotonic()
                 usable = [unit for unit in units if unit.usable(self._bad)]
+                # Start at the project after the last one used. Requests on
+                # different workers then land on different projects, which
+                # spreads the load over every key instead of filling p1.
+                if usable:
+                    shift = self._cursor % len(usable)
+                    usable = usable[shift:] + usable[:shift]
                 candidates = [unit for unit in usable if unit.project not in tried]
                 if usable and not candidates:
                     # Every project has been tried once this pass; start over
@@ -424,6 +439,7 @@ class KeyPool:
                     if seconds <= 0:
                         booking = bucket.reserve(reserve, now)
                         picked = (unit, bucket, booking, unit.next_key())
+                        self._cursor = (units.index(unit) + 1) % len(units)
                         break
                     if seconds == math.inf:
                         if bucket.day_requests < limits.rpd:
@@ -521,7 +537,10 @@ class KeyPool:
                     limits.model,
                     error.retry_after,
                 )
-                attempts += 1
+                # A 429 is not a broken key: Google is only asking us to wait.
+                # It must not spend the attempt budget, or a batch dies in the
+                # cooldown instead of waiting for the reset.
+                quota_hits += 1
             except AuthError as error:
                 last_error = error
                 fail("AuthError")
@@ -578,6 +597,10 @@ class KeyPool:
 
             if attempts >= max(3, retries + len(units)):
                 raise LLMError(f"All keys failed: {last_error}")
+            if quota_hits >= _MAX_QUOTA_HITS:
+                # The keys keep refusing after the waits Google asked for. This
+                # is an exhausted day, not a slow minute.
+                raise RateLimitedError(f"All keys are still capped: {last_error}")
 
     # ------------------------------------------------------------------ #
     def buckets(self) -> List[Dict[str, Any]]:

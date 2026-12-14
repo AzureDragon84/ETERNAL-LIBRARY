@@ -5,6 +5,7 @@ from fastapi import APIRouter, Body, Path, Query, Response, Security
 from ...context import ctx
 from ...dao import Job, JobPriority, JobStatus, JobType, User, UserRole
 from ...exceptions import ServerErrors
+from ...services.jobs import batch_cache
 from ...services.llm.models import require
 from ..models import (
     BuildGlossaryRequest,
@@ -58,7 +59,7 @@ def list_jobs(
 ) -> Paginated[Job]:
     if user.role != UserRole.ADMIN:
         user_id = user.id
-    return ctx.jobs.list(
+    page = ctx.jobs.list(
         limit=limit,
         offset=offset,
         user_id=user_id,
@@ -67,6 +68,12 @@ def list_jobs(
         is_done=is_done,
         priority=priority,
         parent_job_id=parent_job_id,
+    )
+    return Paginated(
+        total=page.total,
+        offset=page.offset,
+        limit=page.limit,
+        items=page.items,
     )
 
 
@@ -110,6 +117,21 @@ def replay_job(
     ctx.jobs.verify_access(user, job_id)
     job = ctx.jobs.get(job_id)
     data = dict(**job.extra)
+    if job.type == JobType.GLOSSARY:
+        # A run from before the cache table kept its batches in the row.
+        legacy = data.pop("glossary_resume", None)
+        if isinstance(legacy, dict):
+            batch_cache.import_batches(job.id, legacy)
+        # Drop the report of the run that failed, so the new job does not start
+        # with an old error or old progress counts. The paid batches are copied
+        # from the cache table after the new job exists.
+        data = {
+            key: value
+            for key, value in data.items()
+            if key != "traceback" and not key.startswith("glossary_")
+        }
+        # The handler copies the paid batches before it builds a prompt.
+        data["glossary_cache_from"] = job.id
     if job.type in (JobType.SEARCH_ALL_SOURCES, JobType.SEARCH_SOURCE):
         data["search_results"] = []
     if job.type == JobType.EXPORT:

@@ -64,7 +64,15 @@ class JobScheduler:
                 name="InterruptedJobs",
                 daemon=True,
             ).start()
-            for i in range(ctx.config.crawler.runner_concurrency):
+            # Chapter translation runs one job per chapter, so the job runner
+            # count is also the translation width. `llm_workers` may ask for
+            # more than the crawl setting; keep at least the crawl value.
+            workers = max(
+                1,
+                ctx.config.crawler.runner_concurrency,
+                ctx.llm.workers(),
+            )
+            for i in range(workers):
                 self._thread(run_jobs, ctx.config.crawler.runner_cooldown, f"JobRunner-{i}")
             self._thread(run_scrubber, ctx.config.crawler.scrubber_cooldown, "Scrubber")
             self._thread(run_artifact_maker, ctx.config.crawler.runner_cooldown, "ArtifactMaker")

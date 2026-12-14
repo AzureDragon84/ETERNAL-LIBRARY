@@ -10,6 +10,7 @@ from sqlmodel import Session
 from ...context import ctx
 from ...dao import (
     ActivityType,
+    GlossaryBatchCache,
     Job,
     JobPriority,
     JobStatus,
@@ -1048,6 +1049,11 @@ class JobService:
             )
 
             sa_deps = select_descendants(job_id, True)
+            # SQLite does not enforce the foreign key, so the paid batches of
+            # the deleted jobs go first, by the same id set.
+            sess.exec(
+                sq.delete(GlossaryBatchCache).where(sq.col(GlossaryBatchCache.job_id).in_(sa_deps))
+            )
             sess.exec(sq.delete(Job).where(sq.col(Job.id).in_(sa_deps)))
 
             sess.commit()
@@ -1057,6 +1063,11 @@ class JobService:
     # -------------------------------------------------------------------------
 
     def cancel(self, job_id: str, who: str = "admin") -> None:
+        # A handler may still be on this job. Set its signal first, so it stops
+        # at the next step and cannot write a result after the cancel.
+        from ..scheduler.runner import JobRunner
+
+        JobRunner.cancel(job_id)
         with ctx.db.session() as sess:
             self._cancel_down(sess, job_id, True)
             self._fail(

@@ -12,7 +12,15 @@ from unittest.mock import patch
 from sqlmodel import Session, SQLModel, create_engine
 
 from lncrawl.context import ctx
-from lncrawl.dao import Chapter, ChapterTranslation, LanguageCode, Novel, NovelGlossary
+from lncrawl.dao import (
+    Chapter,
+    ChapterGlossaryStale,
+    ChapterTranslation,
+    GlossaryBatchCache,
+    LanguageCode,
+    Novel,
+    NovelGlossary,
+)
 from lncrawl.exceptions import ServerError
 from lncrawl.services.glossary import (
     Candidate,
@@ -88,6 +96,8 @@ class GlossaryVersionStoreTest(unittest.TestCase):
                 NovelGlossary.__table__,
                 Chapter.__table__,
                 ChapterTranslation.__table__,
+                ChapterGlossaryStale.__table__,
+                GlossaryBatchCache.__table__,
             ],
         )
 
@@ -218,7 +228,10 @@ class GlossaryVersionStoreTest(unittest.TestCase):
             Candidate(zh="Lantern", freq=1, contexts=["Lantern"], gates={"pos"}),
             Candidate(zh="Ledger", freq=1, contexts=["Ledger"], gates={"pos"}),
         ]
-        llm = SimpleNamespace(generate=lambda *args, **kwargs: SimpleNamespace(text="ok"))
+        llm = SimpleNamespace(
+            generate=lambda *args, **kwargs: SimpleNamespace(text="ok"),
+            workers=lambda limit=None: 2,
+        )
 
         with (
             patch.object(ctx, "novels", self.service),

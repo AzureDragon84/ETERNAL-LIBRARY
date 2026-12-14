@@ -6,7 +6,7 @@ import sqlmodel as sq
 
 from ..context import ctx
 from ..core import Chapter as CrawlerChapter, PageSoup
-from ..dao import Chapter, Job, LanguageCode, User, Volume, assign_ids
+from ..dao import Chapter, ChapterGlossaryStale, Job, LanguageCode, User, Volume, assign_ids
 from ..dao.chapter import ChapterTranslation
 from ..exceptions import ServerErrors
 from ..server.models import Paginated, ReadChapterResponse, TocChapter
@@ -257,6 +257,12 @@ class ChapterService:
             if not chapter:
                 return
             ctx.files.resolve(chapter.content_file).unlink(True)
+            sess.exec(
+                sq.delete(ChapterGlossaryStale).where(
+                    sq.col(ChapterGlossaryStale.novel_id) == chapter.novel_id,
+                    sq.col(ChapterGlossaryStale.chapter_serial) == chapter.serial,
+                )
+            )
             sess.delete(chapter)
             sess.commit()
 

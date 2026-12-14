@@ -1,6 +1,11 @@
 from ....context import ctx
 from ....enums import JobType
-from ._base import AbortedException, BatchHandler, HandlerException
+from ._base import (
+    AbortedException,
+    BatchHandler,
+    HandlerException,
+    refresh_stale_scan,
+)
 
 
 class VolumeTranslationHandler(BatchHandler):
@@ -36,3 +41,6 @@ class VolumeTranslationHandler(BatchHandler):
 
         volume = ctx.volumes.get(volume_id)
         ctx.translator.translate_volume(volume, language, self.signal)
+
+    def children_done(self) -> None:
+        refresh_stale_scan(self.job, self.children)

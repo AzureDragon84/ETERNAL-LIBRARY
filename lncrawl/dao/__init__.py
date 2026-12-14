@@ -8,6 +8,8 @@ from ._base import assign_ids as assign_ids
 from .activity import UserActivity
 from .artifact import Artifact
 from .chapter import Chapter, ChapterTranslation
+from .chapter_glossary import ChapterGlossaryStale
+from .glossary_batch import GlossaryBatchCache
 from .job import Job
 from .library import Library, LibraryFavorite, LibraryNovel
 from .llm import LLMQuotaDaily, LLMRequest
@@ -36,6 +38,7 @@ models: List[Type[SQLModel]] = [
     VolumeTranslation,
     Chapter,
     ChapterTranslation,
+    ChapterGlossaryStale,
     ChapterSummary,
     Narration,
     LLMQuotaDaily,
@@ -43,6 +46,7 @@ models: List[Type[SQLModel]] = [
     ReadHistory,
     Artifact,
     Job,
+    GlossaryBatchCache,
     Secret,
 ]
 

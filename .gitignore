@@ -10,6 +10,9 @@ _novel
 .venv*/
 .vscode/**
 !.vscode/settings.json
+/app-icon.ico
+/app-stop-icon.ico
+/browser.txt
 *.egg-info
 *.log
 *.pyc

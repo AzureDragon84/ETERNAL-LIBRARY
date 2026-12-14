@@ -60,6 +60,9 @@ class _LLM:
     def __init__(self) -> None:
         self.prompts = []
 
+    def workers(self, limit=None):
+        return 4
+
     def generate(self, kind, system, prompt, **kwargs):
         self.prompts.append(prompt)
         return SimpleNamespace(text="### FILE: chapter_0001.txt\nA short summary.")

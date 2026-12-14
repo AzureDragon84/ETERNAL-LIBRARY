@@ -1,9 +1,11 @@
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from hashlib import sha256
 import logging
-from typing import Any, Dict, List, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import sqlmodel as sq
 
+from ...._server_errors import ServerError
 from ....context import ctx
 from ....dao import Chapter, LanguageCode
 from ....enums import JobType
@@ -22,12 +24,9 @@ from ...glossary import (
     validate,
     with_merged_aliases,
 )
+from ...jobs import batch_cache
 from ...llm.translate import html_to_text
 from ._base import AbortedException, BaseHandler, HandlerException
-
-# A failed job keeps parsed batches so a retry does not pay for them twice.
-# The cache is cleared on success; this bound only protects a long failing run.
-RESUME_LIMIT = 100
 
 logger = logging.getLogger(__name__)
 
@@ -35,15 +34,25 @@ logger = logging.getLogger(__name__)
 # same batch instead of failing the whole build; the successful reply is cached.
 DECISION_ATTEMPTS = 3
 
+# A build runs for many minutes, and the write carries the glossary revision it
+# read. A save, an import or another job in that window moves the revision and
+# the write is refused. Read again, merge, and write once more instead of
+# throwing away every paid batch. A second conflict means the glossary is being
+# changed faster than a retry can win, so the run stops with a clear message.
+SAVE_ATTEMPTS = 2
 
-def _trim_resume(resume: Dict[str, Any]) -> None:
-    while len(resume) > RESUME_LIMIT:
-        resume.pop(next(iter(resume)))
 
-
-def _remember_resume(resume: Dict[str, Any], key: str, parsed: Dict[str, Any]) -> None:
-    resume[key] = parsed
-    _trim_resume(resume)
+def _approved_terms(parsed: Dict[str, Any]) -> Dict[str, str]:
+    """Renderings a batch approved, for the next batch's KNOWN list."""
+    return {
+        str(zh): str(row.get("en") or "")
+        for zh, row in parsed.items()
+        if isinstance(row, dict)
+        and row.get("status", "approved") == "approved"
+        and row.get("en")
+        and row.get("type") in TYPES
+        and row.get("render", "translate") != "drop"
+    }
 
 
 MINER_REASONS = {
@@ -72,6 +81,7 @@ class GlossaryHandler(BaseHandler):
         return job.type == JobType.GLOSSARY
 
     def run(self) -> None:
+        self._save_needed = False
         novel_id = self.job.extra.get("novel_id")
         if not novel_id:
             raise HandlerException("No novel id")
@@ -109,7 +119,6 @@ class GlossaryHandler(BaseHandler):
             max_candidates = 1000 if extractor != "jieba" else 300
 
         stored = ctx.novels.list_glossaries(novel.id, include_details=True).get(language, {})
-        stored_revision = int(stored.get("revision") or 0)
         stored_terms: Dict[str, str] = {}
         stored_details: Dict[str, Any] = {}
         stored_rejected: List[str] = []
@@ -150,9 +159,13 @@ class GlossaryHandler(BaseHandler):
         # frequency or chapter range. Fill them here; this is a local scan, not
         # a model call, and it runs once per glossary.
         stored_stats: Dict[str, Dict[str, Any]] = {}
-        pending_stats = [
-            zh for zh in stored_terms if not (stored_details.get(zh) or {}).get("freq")
-        ]
+        # A details pass computes these for its own terms, so this one-time fill
+        # is for a normal build only.
+        pending_stats = (
+            []
+            if details_only
+            else [zh for zh in stored_terms if not (stored_details.get(zh) or {}).get("freq")]
+        )
         if pending_stats:
             stats = term_stats(pending_stats, chapters)
             stored_stats = {
@@ -206,72 +219,103 @@ class GlossaryHandler(BaseHandler):
 
         decisions: Dict[str, Dict[str, Any]] = {}
         known: Dict[str, str] = dict(stored_terms)
-        resume = self.job.extra.get("glossary_resume") or {}
-        if not isinstance(resume, dict):
-            resume = {}
-        _trim_resume(resume)
-        for index, batch in enumerate(batches, start=1):
-            if self.signal.is_set():
-                raise AbortedException()
-            prompt = decision_prompt(batch, language, known=known, source=source or "zh")
-            cache_key = sha256(
-                f"{DECISION_SYSTEM}\x00{model or ''}\x00{prompt}".encode()
-            ).hexdigest()
-            cached = resume.get(cache_key)
-            try:
-                if isinstance(cached, dict):
-                    parsed = cached
-                else:
-                    parsed: Dict[str, Dict[str, Any]] = {}
-                    for attempt in range(1, DECISION_ATTEMPTS + 1):
-                        if self.signal.is_set():
-                            raise AbortedException()
-                        result = ctx.llm.generate(
-                            "glossary",
-                            DECISION_SYSTEM,
-                            prompt,
-                            signal=self.signal,
-                            novel_id=novel.id,
-                            job_id=self.job.id,
-                            model=model,
-                        )
-                        try:
-                            parsed = parse_decisions(result.text)
-                            break
-                        except ValueError as error:
-                            if attempt >= DECISION_ATTEMPTS:
-                                raise ValueError(
-                                    f"invalid JSON after {DECISION_ATTEMPTS} attempts: {error}"
-                                ) from error
-                            logger.warning(
-                                f"glossary batch {index}/{len(batches)}: invalid JSON "
-                                f"(attempt {attempt}/{DECISION_ATTEMPTS}): {error}"
-                            )
-                    _remember_resume(resume, cache_key, parsed)
-                    self._set_extra(glossary_resume=resume)
-                decisions.update(parsed)
-                known.update(
-                    {
-                        str(zh): str(row.get("en") or "")
-                        for zh, row in parsed.items()
-                        if isinstance(row, dict)
-                        and row.get("status", "approved") == "approved"
-                        and row.get("en")
-                        and row.get("type") in TYPES
-                        and row.get("render", "translate") != "drop"
-                    }
-                )
-            except AbortedException:
-                raise
-            except Exception as error:
-                raise HandlerException(
-                    f"Glossary batch {index}/{len(batches)} failed: {error}"
-                ) from error
-            # Leave the last item pending so the job cannot report success before
-            # the validated terms are written.
+        # A job from before the cache table kept its paid batches in its extra.
+        # Move them out on first use, so the row stays small from now on.
+        legacy = self.job.extra.get("glossary_resume")
+        if isinstance(legacy, dict) and legacy:
+            batch_cache.import_batches(self.job.id, legacy)
+            ctx.jobs.update_extra(self.job, lambda extra: extra.pop("glossary_resume", None))
+        resume = batch_cache.load(self.job.id)
+        # A replay names the job it repeats. Copying inside the handler keeps
+        # the batches in place before the first prompt is built, so the run
+        # cannot start with an empty cache.
+        source = self.job.extra.get("glossary_cache_from")
+        if not resume and isinstance(source, str) and source:
+            batch_cache.copy(source, self.job.id)
+            resume = batch_cache.load(self.job.id)
+        # Send several batches at once. Each wave builds its prompts from the
+        # decisions known when the wave starts, so a later wave still sees the
+        # earlier renderings.
+        workers = ctx.llm.workers(limit=len(batches))
+        executor = ThreadPoolExecutor(max_workers=workers)
+        # Batches that failed every attempt, as readable text for the job error.
+        failed_batches: List[str] = []
+        # Batches answered so far, cached or fresh, for the live progress counts.
+        answered = 0
+
+        def _keep(index: int, cache_key: str, parsed: Dict[str, Any]) -> None:
+            """Record one answered batch and publish the running counts."""
+            nonlocal answered
+            decisions.update(parsed)
+            known.update(_approved_terms(parsed))
+            resume[cache_key] = parsed
+            batch_cache.save(self.job.id, cache_key, parsed)
+            answered += 1
+            self._set_extra(
+                glossary_progress_batches=answered,
+                glossary_progress_terms=len(decisions),
+            )
+            # A full step count marks the job done, so leave the last batch
+            # pending: the job must not report success before the terms are
+            # written.
             if index < len(batches):
                 self._increment()
 
+        try:
+            for start in range(0, len(batches), workers):
+                wave = list(enumerate(batches[start : start + workers], start=start + 1))
+                pending: List[Tuple[int, str, str]] = []
+                for index, batch in wave:
+                    if self.signal.is_set():
+                        raise AbortedException()
+                    prompt = decision_prompt(batch, language, known=known, source=source or "zh")
+                    cache_key = sha256(
+                        f"{DECISION_SYSTEM}\x00{model or ''}\x00{prompt}".encode()
+                    ).hexdigest()
+                    cached = resume.get(cache_key)
+                    if isinstance(cached, dict):
+                        # No model call for this batch; it was paid for already.
+                        logger.warning(
+                            f"glossary batch {index}/{len(batches)} reused from the cache"
+                        )
+                        _keep(index, cache_key, cached)
+                    else:
+                        pending.append((index, cache_key, prompt))
+
+                futures = {
+                    executor.submit(
+                        self._decide,
+                        index,
+                        len(batches),
+                        prompt,
+                        model,
+                        novel.id,
+                    ): (index, cache_key, prompt)
+                    for index, cache_key, prompt in pending
+                }
+                # Take each batch as it lands, so the job row moves forward on
+                # every batch and not only when the whole wave is done. A batch
+                # that fails is reported; its reply is retried once more by a
+                # re-run, which reads it from the cache for free.
+                waiting = set(futures)
+                while waiting:
+                    finished, waiting = wait(waiting, return_when=FIRST_COMPLETED)
+                    for future in finished:
+                        index, cache_key, prompt = futures[future]
+                        try:
+                            parsed = future.result()
+                        except AbortedException:
+                            raise
+                        except Exception as error:
+                            logger.warning(f"glossary batch {index}/{len(batches)}: {error}")
+                            failed_batches.append(f"batch {index}/{len(batches)}: {error}")
+                            continue
+                        _keep(index, cache_key, parsed)
+        finally:
+            executor.shutdown(wait=False)
+
+        # A cancel that landed during the last wave must not write the terms.
+        self._ensure_active()
         result = validate(
             decisions,
             selected,
@@ -296,21 +340,21 @@ class GlossaryHandler(BaseHandler):
             }
             details = with_merged_aliases(details, result.merged_aliases, stored_details)
             if not details:
+                self._fail_on_batches(failed_batches, len(batches))
                 reason = "No validator details were produced"
                 if errors:
                     reason += ": " + "; ".join(errors[:3])
                 raise HandlerException(reason)
-            filled = ctx.novels.update_glossary_details(
-                novel.id,
-                target,
-                details,
-                expected_revision=stored_revision,
-            )
+            self._save_needed = True
+            filled = self._fill_details(novel, target, details)
             if not filled:
                 raise HandlerException(
                     "No details were stored; the glossary changed during the backfill"
                 )
+            if not failed_batches:
+                batch_cache.clear(self.job.id)
             self._set_extra(
+                glossary_complete=not failed_batches,
                 glossary_details_only=True,
                 glossary_chapters=len(chapters),
                 glossary_batches=len(batches),
@@ -324,35 +368,43 @@ class GlossaryHandler(BaseHandler):
                 glossary_error_count=len(errors),
                 glossary_notes=notes[:50],
                 glossary_note_count=len(notes),
-                glossary_resume={},
+                glossary_failed=failed_batches[:20],
+                glossary_failed_count=len(failed_batches),
             )
+            self._fail_on_batches(failed_batches, len(batches))
             return
 
         if not terms and not (stored_terms or newly_rejected):
             reason = "No glossary terms were approved"
             if errors:
                 reason += ": " + "; ".join(errors[:3])
+            if failed_batches:
+                reason += f"; {len(failed_batches)} of {len(batches)} batches failed: " + "; ".join(
+                    failed_batches[:3]
+                )
             raise HandlerException(reason)
 
         # Existing terms are authoritative. A build adds new terms and their
         # details; it cannot rename a saved rendering. Only the details-only
         # backfill may fill an existing record.
-        merged = {**terms, **stored_terms}
-        new_details = {key: value for key, value in details.items() if key not in stored_terms}
-        new_details.update(stored_stats)
-        new_details = with_merged_aliases(new_details, result.merged_aliases, stored_details)
-        if terms or newly_rejected or new_details:
-            ctx.novels.update_glossary(
-                novel.id,
-                target,
-                merged,
-                details=new_details,
-                rejected_terms=list(newly_rejected),
-                rejected_reasons=newly_rejected,
-                expected_revision=stored_revision,
-            )
+        # A saved term keeps its stored detail record, so a later build cannot
+        # overwrite it. Only the local report columns are refreshed.
+        details_all = {
+            **{key: value for key, value in details.items() if key not in stored_terms},
+            **stored_stats,
+        }
+        details_all = with_merged_aliases(details_all, result.merged_aliases, stored_details)
+        self._save_needed = bool(terms or newly_rejected or details_all)
+        total_terms = len({**terms, **stored_terms})
+        # A complete build needs no replay, so it drops the batch cache too.
+        # A partial one keeps it: a re-run pays only for the failed batches.
+        if not failed_batches:
+            batch_cache.clear(self.job.id)
+        if self._save_needed:
+            total_terms = self._save_build(novel, target, terms, details_all, newly_rejected)
 
         self._set_extra(
+            glossary_complete=not failed_batches,
             glossary_extractor=extractor,
             glossary_chapters=len(chapters),
             glossary_batches=len(batches),
@@ -363,14 +415,151 @@ class GlossaryHandler(BaseHandler):
             glossary_added=len([term for term in terms if term not in stored_terms]),
             glossary_remaining=remaining,
             glossary_terms=len(terms),
-            glossary_total=len(merged),
+            glossary_total=total_terms,
             glossary_errors=errors[:20],
             glossary_error_count=len(errors),
             glossary_notes=notes[:50],
             glossary_note_count=len(notes),
             glossary_skipped=skipped,
-            glossary_resume={},
+            glossary_failed=failed_batches[:20],
+            glossary_failed_count=len(failed_batches),
         )
+        self._fail_on_batches(failed_batches, len(batches))
+
+    def _decide(
+        self,
+        index: int,
+        total: int,
+        prompt: str,
+        model: Optional[str],
+        novel_id: str,
+    ) -> Dict[str, Dict[str, Any]]:
+        """One glossary batch, retried while the reply is not valid JSON."""
+        parsed: Dict[str, Dict[str, Any]] = {}
+        for attempt in range(1, DECISION_ATTEMPTS + 1):
+            if self.signal.is_set():
+                raise AbortedException()
+            result = ctx.llm.generate(
+                "glossary",
+                DECISION_SYSTEM,
+                prompt,
+                signal=self.signal,
+                novel_id=novel_id,
+                job_id=self.job.id,
+                model=model,
+            )
+            try:
+                return parse_decisions(result.text)
+            except ValueError as error:
+                if attempt >= DECISION_ATTEMPTS:
+                    raise ValueError(
+                        f"invalid JSON after {DECISION_ATTEMPTS} attempts: {error}"
+                    ) from error
+                logger.warning(
+                    f"glossary batch {index}/{total}: invalid JSON "
+                    f"(attempt {attempt}/{DECISION_ATTEMPTS}): {error}"
+                )
+        return parsed
+
+    def _save_build(
+        self,
+        novel,
+        target: LanguageCode,
+        terms: Dict[str, str],
+        details: Dict[str, Any],
+        rejected: Dict[str, str],
+    ) -> int:
+        """Write a finished build, re-reading the glossary when it changed.
+
+        A build only adds terms; a saved rendering stays. The glossary can move
+        while the model works (a manual save, an import, another job), and the
+        write carries the revision it read. So each attempt reads the rows
+        again, merges the new terms into them, and saves with the fresh
+        revision. Returns the saved term count.
+        """
+        self._ensure_active()
+        last_error: Optional[Exception] = None
+        for attempt in range(1, SAVE_ATTEMPTS + 1):
+            stored = ctx.novels.list_glossaries(novel.id, include_details=True).get(
+                target.value, {}
+            )
+            revision = int(stored.get("revision") or 0)
+            stored_terms = {str(zh): str(en) for zh, en in (stored.get("terms") or {}).items()}
+            merged = {**terms, **stored_terms}
+            try:
+                ctx.novels.update_glossary(
+                    novel.id,
+                    target,
+                    merged,
+                    details=details,
+                    rejected_terms=list(rejected),
+                    rejected_reasons=rejected,
+                    expected_revision=revision,
+                )
+                return len(merged)
+            except ServerError as error:
+                if getattr(error, "status_code", None) != 409:
+                    raise
+                last_error = error
+                logger.warning(
+                    f"glossary {self.job.id}: the glossary changed before the save "
+                    f"(attempt {attempt}/{SAVE_ATTEMPTS}); merging and retrying"
+                )
+        raise HandlerException(
+            "The glossary kept changing while this build saved. "
+            "Run it again; the finished batches stay cached."
+        ) from last_error
+
+    def _fill_details(self, novel, target: LanguageCode, details: Dict[str, Any]) -> int:
+        """Write validator details, re-reading the revision on a conflict."""
+        self._ensure_active()
+        last_error: Optional[Exception] = None
+        for _ in range(SAVE_ATTEMPTS):
+            stored = ctx.novels.list_glossaries(novel.id, include_details=True).get(
+                target.value, {}
+            )
+            revision = int(stored.get("revision") or 0)
+            try:
+                return ctx.novels.update_glossary_details(
+                    novel.id, target, details, expected_revision=revision
+                )
+            except ServerError as error:
+                if getattr(error, "status_code", None) != 409:
+                    raise
+                last_error = error
+        raise HandlerException(
+            "The glossary kept changing while the details were saved. "
+            "Run it again; the finished batches stay cached."
+        ) from last_error
+
+    def _ensure_active(self) -> None:
+        """Stop before a write when a cancel arrived while the model worked."""
+        if self.signal.is_set():
+            raise AbortedException()
+
+    @staticmethod
+    def _fail_on_batches(failures: List[str], total: int) -> None:
+        """Report a partial build after the finished batches were saved.
+
+        The terms of the failed batches are not stored and not marked rejected,
+        so the next build proposes them again. The resume cache is kept, so a
+        re-run pays only for the missing ones.
+        """
+        if not failures:
+            return
+        raise HandlerException(
+            f"{len(failures)} of {total} glossary batches failed: "
+            f"{'; '.join(failures[:3])}. The other batches are saved; "
+            "run the build again to finish the rest."
+        )
+
+    def success_blocker(self) -> Optional[str]:
+        if self._save_needed and not (self.job.extra or {}).get("glossary_complete"):
+            return (
+                "The model work finished but the glossary was not saved. "
+                "Run the build again; the finished batches stay cached."
+            )
+        return None
 
     def _load_chapters(self, novel_id: str, limit: int) -> List[Tuple[int, str]]:
         with ctx.db.session() as sess:

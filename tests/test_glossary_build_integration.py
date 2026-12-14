@@ -18,7 +18,15 @@ import unittest
 from sqlmodel import Session, SQLModel, create_engine
 
 from lncrawl.context import ctx
-from lncrawl.dao import Chapter, LanguageCode, Novel, NovelGlossary
+from lncrawl.dao import (
+    Chapter,
+    ChapterGlossaryStale,
+    ChapterTranslation,
+    GlossaryBatchCache,
+    LanguageCode,
+    Novel,
+    NovelGlossary,
+)
 from lncrawl.services.file import FileService
 from lncrawl.services.glossary import Candidate
 from lncrawl.services.novels import NovelService
@@ -45,7 +53,14 @@ class GlossaryBuildIntegrationTest(unittest.TestCase):
         self.engine = create_engine("sqlite://")
         SQLModel.metadata.create_all(
             self.engine,
-            tables=[Novel.__table__, NovelGlossary.__table__, Chapter.__table__],
+            tables=[
+                Novel.__table__,
+                NovelGlossary.__table__,
+                Chapter.__table__,
+                GlossaryBatchCache.__table__,
+                ChapterGlossaryStale.__table__,
+                ChapterTranslation.__table__,
+            ],
         )
 
         @contextmanager
@@ -119,7 +134,7 @@ class GlossaryBuildIntegrationTest(unittest.TestCase):
                 )
             )
 
-        ctx.__dict__["llm"] = SimpleNamespace(generate=generate)
+        ctx.__dict__["llm"] = SimpleNamespace(generate=generate, workers=lambda limit=None: 1)
         job = SimpleNamespace(
             id="JOB1",
             extra={"novel_id": NOVEL_ID, "language": LANGUAGE.value},

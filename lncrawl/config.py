@@ -453,6 +453,22 @@ class TranslatorConfig(_Section):
         self._set("model", str(v).strip())
 
     @property
+    def llm_workers(self) -> int:
+        """LLM Workers.
+
+        How many model requests may run at once. One API project serves one request at a
+        time, so the useful maximum is the number of projects you added. With 12 keys in 12
+        projects, `4` means 4/12 and `12` means 12/12. It sets the glossary batch width, the
+        summary batch width and the number of translation jobs that run together.
+        Default is `4`.
+        """
+        return int(self._get("llm_workers", 4))
+
+    @llm_workers.setter
+    def llm_workers(self, v: int) -> None:
+        self._set("llm_workers", max(1, min(64, int(v))))
+
+    @property
     def summary_model(self) -> str:
         """Summary Model.
 
