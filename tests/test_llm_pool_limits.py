@@ -12,6 +12,7 @@ from lncrawl.services.llm.gemini import (
 )
 from lncrawl.services.llm.pool import KeyPool, TaskLimits
 from lncrawl.services.llm.slots import RequestSlots
+from lncrawl.services.llm.translate import CHAPTER_MAX_WAIT
 
 _MODEL = "test-model"
 _LIMITS = TaskLimits(
@@ -127,6 +128,35 @@ class QuotaMessageTest(unittest.TestCase):
             pool.generate("translate", "system", "prompt", max_wait=30)
 
         self.assertIn(f"Daily quota for {_MODEL} is exhausted", str(caught.exception))
+
+    def test_short_cap_waits_when_the_budget_covers_it(self):
+        pool = _pool()
+        _bucket(pool).cool_down(0.6)
+
+        started = time.monotonic()
+        result = pool.generate("translate", "system", "prompt", max_wait=CHAPTER_MAX_WAIT)
+
+        self.assertEqual(result.text, "ok")
+        self.assertGreaterEqual(time.monotonic() - started, 0.5)
+
+    def test_a_planned_wait_is_logged_once(self):
+        pool = _pool()
+        _bucket(pool).cool_down(0.6)
+
+        with self.assertLogs("lncrawl.services.llm.pool", level="INFO") as logs:
+            pool.generate("translate", "system", "prompt", max_wait=CHAPTER_MAX_WAIT)
+
+        waits = [line for line in logs.output if "waits for a free quota slot" in line]
+        self.assertEqual(len(waits), 1)
+
+    def test_cap_longer_than_the_budget_still_reports(self):
+        pool = _pool()
+        _bucket(pool).cool_down(100)
+
+        with self.assertRaises(RateLimitedError) as caught:
+            pool.generate("translate", "system", "prompt", max_wait=CHAPTER_MAX_WAIT)
+
+        self.assertIn("next free slot is about", str(caught.exception))
 
     def test_short_minute_cap_keeps_next_slot_message(self):
         pool = _pool()

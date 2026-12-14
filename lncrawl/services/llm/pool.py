@@ -474,6 +474,9 @@ class KeyPool:
         # Quota refusals are counted apart: they are waited out, not given up on.
         quota_hits = 0
         waited = 0.0
+        # The planned wait is logged once per request, so a job with no progress
+        # for up to the wait budget can be told from a stuck one.
+        wait_logged = False
         last_error: Optional[Exception] = None
         wait_budget = _MAX_WAIT if max_wait is None else max(0.0, float(max_wait))
         deadline = None if timeout is None else time.monotonic() + max(0.0, float(timeout))
@@ -558,6 +561,15 @@ class KeyPool:
                         f"Rate limited: every project is capped for {limits.model}; "
                         f"the next free slot is about {_human_wait(wait)} away."
                     )
+                if not wait_logged:
+                    wait_logged = True
+                    logger.info(
+                        "llm %s waits for a free quota slot on %s: about %s away (job %s)",
+                        task,
+                        limits.model,
+                        _human_wait(wait),
+                        job_id or "-",
+                    )
                 nap = min(max(wait, 0.05), _POLL, left)
                 time.sleep(max(0.01, nap))
                 waited += nap
@@ -630,6 +642,8 @@ class KeyPool:
                 cooldown = _quota_reset_seconds() if error.permanent else error.retry_after
                 with self.lock:
                     bucket.cool_down(cooldown)
+                # The retry line below already announces this wait.
+                wait_logged = True
                 if error.permanent:
                     self._pause_project(unit, error)
                 else:
