@@ -65,6 +65,26 @@ class LLMService:
     def is_fake(self) -> bool:
         return ctx.config.translator.provider == "fake"
 
+    def workers(self, limit: Optional[int] = None) -> int:
+        """Concurrent model requests: the setting, capped by the projects.
+
+        Every project is one quota unit, so more workers than projects only
+        makes requests queue inside the pool. `limit` caps the value further
+        (for example, the number of batches a build has).
+        """
+        configured = max(1, int(ctx.config.translator.llm_workers))
+        if self.is_fake:
+            total = configured
+        else:
+            try:
+                total = max(1, len(self.store.projects()))
+            except Exception:
+                total = configured
+        value = min(configured, total)
+        if limit is not None:
+            value = min(value, max(1, int(limit)))
+        return max(1, value)
+
     def limits(self, task: str) -> TaskLimits:
         """Per-project limits for the model selected for this task.
 
@@ -311,11 +331,17 @@ class LLMService:
                 units = self.pool.snapshot()
         except ValueError as error:
             model_error = str(error)
+        projects = self.store.projects()
         return {
             "provider": "fake" if self.is_fake else "gemini",
             "files": str(self.store.path),
             "keys": self.store.list(),
-            "projects": self.store.projects(),
+            "projects": projects,
+            "workers": {
+                "configured": int(ctx.config.translator.llm_workers),
+                "active": self.workers(),
+                "projects": len(projects),
+            },
             "units": units,
             "limits": limits,
             "models": [row["id"] for row in models.catalog()],

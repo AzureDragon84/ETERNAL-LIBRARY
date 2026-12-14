@@ -517,7 +517,7 @@ def summarize_group(
     used_by_serial: Dict[int, Dict[str, int]] = {}
     last_error: Optional[Exception] = None
     if groups:
-        workers = max(1, min(4, len(groups)))
+        workers = max(1, min(len(groups), ctx.llm.workers()))
         with ThreadPoolExecutor(max_workers=workers) as executor:
             futures = [executor.submit(request, group) for group in groups]
             for group, future in zip(groups, futures):

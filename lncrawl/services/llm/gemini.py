@@ -12,7 +12,8 @@ than the local estimate.
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+import re
+from typing import Any, Dict, List, Optional
 
 import httpx
 
@@ -118,26 +119,45 @@ def _error_message(response: httpx.Response) -> str:
     return message or response.text[:200]
 
 
-def _retry_after(response: httpx.Response) -> float:
-    raw = response.headers.get("retry-after", "").strip()
-    if raw:
-        try:
-            return float(raw)
-        except ValueError:
-            pass
+# Used when the provider sends no usable wait, which happens on some 429s.
+_DEFAULT_WAIT = 60.0
+_RETRY_IN_RE = re.compile(r"retry in\s+([0-9]+(?:\.[0-9]+)?)\s*s", re.IGNORECASE)
+
+
+def _seconds(value: Any) -> Optional[float]:
+    """Read "57.3" or "57.3s" as seconds; None for anything else."""
+    text = str(value or "").strip()
+    if text.endswith("s"):
+        text = text[:-1]
     try:
-        body = response.json()
-        details = body.get("error", {}).get("details", []) or []
-        for item in details:
-            delay = item.get("retryDelay") if isinstance(item, dict) else None
-            if isinstance(delay, str) and delay.endswith("s"):
-                try:
-                    return float(delay[:-1])
-                except ValueError:
-                    pass
+        number = float(text)
+    except ValueError:
+        return None
+    return number if number > 0 else None
+
+
+def _retry_after(response: httpx.Response) -> float:
+    """Seconds to wait until the quota opens again.
+
+    Gemini often sends no `retry-after` header and a useless `retryDelay`
+    ("0s"/"1s") in the details, while the error message holds the real wait
+    ("Please retry in 57.3s"). Read every place and keep the longest value, so
+    a key is never asked again before Google is ready.
+    """
+    try:
+        error = response.json().get("error") or {}
     except Exception:
-        pass
-    return 60.0
+        error = {}
+    if not isinstance(error, dict):
+        error = {}
+    waits: List[Optional[float]] = [_seconds(response.headers.get("retry-after"))]
+    for item in error.get("details") or []:
+        if isinstance(item, dict):
+            waits.append(_seconds(item.get("retryDelay")))
+    for value in _RETRY_IN_RE.findall(str(error.get("message") or "")):
+        waits.append(_seconds(value))
+    found = [wait for wait in waits if wait is not None]
+    return max(found) if found else _DEFAULT_WAIT
 
 
 def generate(
@@ -182,7 +202,8 @@ def generate(
     if response.status_code == 404:
         raise ModelError(f"Model {model!r} is not available: {_error_message(response)}")
     if response.status_code == 429:
-        raise QuotaError("Quota exhausted", _retry_after(response))
+        wait = _retry_after(response)
+        raise QuotaError(f"Quota exhausted; retry in {wait:.0f}s", wait)
     if response.status_code >= 500:
         raise ProviderError(f"Provider error {response.status_code}: {_error_message(response)}")
     if response.status_code >= 400:
