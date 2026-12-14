@@ -1,10 +1,11 @@
 from dataclasses import dataclass
 import logging
 from threading import Event
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from ...context import ctx
 from ...dao import Job
+from ...enums import JobType
 from ...utils.event_lock import EventLock
 from ...utils.time_utils import current_timestamp
 from .handlers import run_job
@@ -18,10 +19,37 @@ class _Claim:
     user_id: str
     domain: Optional[str]
     started_at: int
+    # Only for the read-only thread report; claiming behaviour ignores it.
+    type: Optional[JobType] = None
 
 
 _lock = EventLock()
 _queue: Dict[str, _Claim] = {}
+
+# One `crawler` setting per group of job types, as (key, types, hard). A ceiling
+# of 0 means no limit. A soft group may go over its ceiling when a worker is free
+# and no other type waits; a hard group never does.
+_JOB_LIMIT_GROUPS: Tuple[Tuple[str, Tuple[JobType, ...], bool], ...] = (
+    ("translation_jobs", (JobType.CHAPTER_TRANSLATION,), False),
+    ("summary_jobs", (JobType.SUMMARY,), False),
+    ("glossary_jobs", (JobType.GLOSSARY,), False),
+    ("narration_jobs", (JobType.NARRATION,), False),
+    (
+        "crawl_jobs",
+        (
+            JobType.NOVEL,
+            JobType.FULL_NOVEL,
+            JobType.CHAPTER,
+            JobType.FETCH_MISSING,
+            JobType.FETCH_LATEST,
+            JobType.SEARCH_SOURCE,
+            JobType.SEARCH_ALL_SOURCES,
+        ),
+        False,
+    ),
+    # One writer: an export and an artifact build must not overlap.
+    ("artifact_jobs", (JobType.ARTIFACT, JobType.EXPORT), True),
+)
 
 
 def _release(job_id: str) -> None:
@@ -61,12 +89,15 @@ class JobRunner:
             while not signal.is_set():
                 saturated_domains = JobRunner._saturated_domains()
                 active_users = {c.user_id for c in _queue.values()}
+                soft, hard = JobRunner._capped_types()
+                capped = [*soft, *hard]
                 # get next pending job for a user that doesn't have any running job
                 job = ctx.jobs._pending(
                     artifact,
                     skip_job_ids=_queue.keys(),
                     skip_user_ids=active_users,
                     skip_domains=saturated_domains,
+                    skip_types=capped,
                 )
                 # if no job for unique users, get pending job for active users.
                 # The domain cap stays hard at the source's derived concurrency:
@@ -77,6 +108,17 @@ class JobRunner:
                         artifact,
                         skip_job_ids=_queue.keys(),
                         skip_domains=saturated_domains,
+                        skip_types=capped,
+                    )
+                if not job:
+                    # Elastic: no job of an uncapped type is waiting, so a type
+                    # over its ceiling may use the free worker. The hard types
+                    # (export) still wait, because two writers must not overlap.
+                    job = ctx.jobs._pending(
+                        artifact,
+                        skip_job_ids=_queue.keys(),
+                        skip_domains=saturated_domains,
+                        skip_types=hard,
                     )
                 if not job:
                     return None  # no pending job
@@ -89,9 +131,70 @@ class JobRunner:
 
                 # add the job to queue
                 job_signal = Event()
-                _queue[job.id] = _Claim(job_signal, job.user_id, job.domain, current_timestamp())
+                _queue[job.id] = _Claim(
+                    job_signal,
+                    job.user_id,
+                    job.domain,
+                    current_timestamp(),
+                    job.type,
+                )
                 return job, job_signal
         return None
+
+    @staticmethod
+    def _job_caps() -> Dict[JobType, int]:
+        """Ceiling per job type, from the `crawler` settings."""
+        cfg = ctx.config.crawler
+        caps: Dict[JobType, int] = {}
+        for key, types, _hard in _JOB_LIMIT_GROUPS:
+            try:
+                cap = max(0, int(getattr(cfg, key)))
+            except Exception:
+                continue
+            for job_type in types:
+                caps[job_type] = cap
+        return caps
+
+    @staticmethod
+    def _capped_types() -> Tuple[List[JobType], List[JobType]]:
+        """Types already at their ceiling, as (soft, hard). Caller holds _lock."""
+        counts: Dict[JobType, int] = {}
+        for claim in _queue.values():
+            if claim.type is not None:
+                counts[claim.type] = counts.get(claim.type, 0) + 1
+        caps = JobRunner._job_caps()
+        soft: List[JobType] = []
+        hard: List[JobType] = []
+        for _key, types, is_hard in _JOB_LIMIT_GROUPS:
+            cap = caps.get(types[0], 0)
+            if cap <= 0 or sum(counts.get(t, 0) for t in types) < cap:
+                continue
+            # A group is capped only when the whole group reaches the ceiling,
+            # so one export and one artifact build cannot run side by side.
+            (hard if is_hard else soft).extend(types)
+        return soft, hard
+
+    @staticmethod
+    def snapshot() -> Dict[str, Any]:
+        """Read-only view of the claimed jobs, grouped by type and domain.
+
+        This does not change any claim. It shows which job type holds each
+        running thread, so the thread use can be seen before and after caps.
+        """
+        with _lock:
+            by_type: Dict[str, int] = {}
+            domains: Dict[str, int] = {}
+            for claim in _queue.values():
+                name = claim.type.name if claim.type is not None else "UNKNOWN"
+                by_type[name] = by_type.get(name, 0) + 1
+                if claim.domain:
+                    domains[claim.domain] = domains.get(claim.domain, 0) + 1
+        return {
+            "running": len(_queue),
+            "by_type": dict(sorted(by_type.items())),
+            "domains": dict(sorted(domains.items())),
+            "caps": {job_type.name: cap for job_type, cap in JobRunner._job_caps().items()},
+        }
 
     @staticmethod
     def _saturated_domains() -> set:

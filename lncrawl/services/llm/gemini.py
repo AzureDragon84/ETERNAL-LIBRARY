@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 import httpx
 
@@ -39,11 +39,19 @@ class RequestError(LLMError):
 
 
 class QuotaError(LLMError):
-    """The project is out of quota; try another unit or wait."""
+    """The project is out of quota; try another unit or wait.
 
-    def __init__(self, message: str, retry_after: float = 60.0) -> None:
+    `permanent` marks a quota that cannot come back before the daily reset, for
+    example a project whose limit for the region Google routed us to is zero.
+    Waiting a minute for such a project only wastes a request.
+    """
+
+    def __init__(
+        self, message: str, retry_after: float = 60.0, permanent: bool = False
+    ) -> None:
         super().__init__(message)
         self.retry_after = max(1.0, float(retry_after))
+        self.permanent = bool(permanent)
 
 
 class ProviderError(LLMError):
@@ -136,6 +144,33 @@ def _seconds(value: Any) -> Optional[float]:
     return number if number > 0 else None
 
 
+def _quota_reason(response: httpx.Response) -> Tuple[str, bool]:
+    """The quota Google says we hit, and whether it is zero for this project.
+
+    A limit value of "0" means the project has no allowance for the region the
+    request went to. No amount of waiting fixes that before the daily reset, so
+    the caller must park the project instead of retrying it.
+    """
+    try:
+        error = response.json().get("error") or {}
+    except Exception:
+        return "", False
+    for item in error.get("details") or []:
+        if not isinstance(item, dict):
+            continue
+        meta = item.get("metadata") or {}
+        if not isinstance(meta, dict) or not meta.get("quota_limit"):
+            continue
+        limit = str(meta.get("quota_limit"))
+        value = str(meta.get("quota_limit_value") or "")
+        location = str(meta.get("quota_location") or "")
+        reason = f"{limit} = {value or '?'}"
+        if location:
+            reason += f", {location}"
+        return reason, value == "0"
+    return "", False
+
+
 def _retry_after(response: httpx.Response) -> float:
     """Seconds to wait until the quota opens again.
 
@@ -203,7 +238,9 @@ def generate(
         raise ModelError(f"Model {model!r} is not available: {_error_message(response)}")
     if response.status_code == 429:
         wait = _retry_after(response)
-        raise QuotaError(f"Quota exhausted; retry in {wait:.0f}s", wait)
+        reason, permanent = _quota_reason(response)
+        detail = f" ({reason})" if reason else ""
+        raise QuotaError(f"Quota exhausted; retry in {wait:.0f}s{detail}", wait, permanent)
     if response.status_code >= 500:
         raise ProviderError(f"Provider error {response.status_code}: {_error_message(response)}")
     if response.status_code >= 400:

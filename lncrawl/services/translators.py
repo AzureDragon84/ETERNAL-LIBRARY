@@ -137,8 +137,14 @@ class TranslationService:
         terms = dict(row.terms or {})
         return terms, glossary_service.live_versions(terms, row.extra)
 
-
-    def _text(self, value: str, signal, source: Optional[str], target: str) -> str:
+    def _text(
+        self,
+        value: str,
+        signal,
+        source: Optional[str],
+        target: str,
+        meta: Optional[Dict] = None,
+    ) -> str:
         return translate_plain(
             ctx.llm,
             value,
@@ -146,12 +152,19 @@ class TranslationService:
             signal=signal,
             source=source,
             target=target,
+            meta=meta,
         )
 
     # ------------------------------------------------------------------ #
     def translate_novel(
-        self, novel: Novel, target: LanguageCode, signal: Optional[Event] = None
+        self,
+        novel: Novel,
+        target: LanguageCode,
+        signal: Optional[Event] = None,
+        *,
+        job_id: str = "",
     ) -> None:
+        meta = {"novel_id": novel.id, "chapter_serial": 0, "job_id": job_id}
         existing = ctx.novels.get_novel_translation(novel, target)
         source_hash = _metadata_hash(novel)
         if existing and (existing.extra or {}).get("source_hash") == source_hash:
@@ -161,9 +174,11 @@ class TranslationService:
 
         source = _source_code(novel)
         target_code = _code(target)
-        title = _clean_short(self._text(novel.title, signal, source, target_code)) or novel.title
+        title = (
+            _clean_short(self._text(novel.title, signal, source, target_code, meta)) or novel.title
+        )
         authors = (
-            _clean_short(self._text(novel.authors or "", signal, source, target_code))
+            _clean_short(self._text(novel.authors or "", signal, source, target_code, meta))
             if novel.authors
             else ""
         )
@@ -171,7 +186,7 @@ class TranslationService:
         if novel.synopsis:
             plain = html_to_text(novel.synopsis)
             if plain:
-                translated = self._text(plain, signal, source, target_code)
+                translated = self._text(plain, signal, source, target_code, meta)
                 # Store plain paragraphs. The UI shows this text directly, so
                 # model-added <p> tags would appear as literal markup.
                 synopsis = html_to_text(translated or "").strip()
@@ -182,7 +197,9 @@ class TranslationService:
             tag = str(raw_tag).strip()
             if not tag or tag in tag_map:
                 continue
-            translated_tag = _clean_short(self._text(tag, signal, source, target_code)) or tag
+            translated_tag = (
+                _clean_short(self._text(tag, signal, source, target_code, meta)) or tag
+            )
             tag_map[tag] = translated_tag
             if translated_tag.casefold() not in {item.casefold() for item in translated_tags}:
                 translated_tags.append(translated_tag)
@@ -216,15 +233,21 @@ class TranslationService:
             sess.commit()
 
     def translate_volume(
-        self, volume: Volume, target: LanguageCode, signal: Optional[Event] = None
+        self,
+        volume: Volume,
+        target: LanguageCode,
+        signal: Optional[Event] = None,
+        *,
+        job_id: str = "",
     ) -> None:
+        meta = {"novel_id": volume.novel_id, "chapter_serial": 0, "job_id": job_id}
         if ctx.volumes.get_volume_translation(volume, target):
             return
         if signal is not None and signal.is_set():
             raise AbortedException()
         novel = ctx.novels.get(volume.novel_id)
         source = _source_code(novel) if novel else None
-        title = self._text(volume.title, signal, source, _code(target)) or volume.title
+        title = self._text(volume.title, signal, source, _code(target), meta) or volume.title
         with ctx.db.session() as sess:
             sess.add(
                 VolumeTranslation(
@@ -245,6 +268,7 @@ class TranslationService:
         *,
         allow_oversize_split: bool = False,
         model: Optional[str] = None,
+        job_id: str = "",
     ) -> Dict:
         """Translate one chapter atomically. Returns `{parts, skipped}`."""
         content = ctx.files.load_text(chapter.content_file)
@@ -265,7 +289,11 @@ class TranslationService:
         novel = ctx.novels.get(chapter.novel_id)
         source = _source_code(novel) if novel else None
         target_code = _code(target)
-        meta = {"novel_id": chapter.novel_id, "chapter_serial": chapter.serial}
+        meta = {
+            "novel_id": chapter.novel_id,
+            "chapter_serial": chapter.serial,
+            "job_id": job_id,
+        }
 
         def request() -> Dict:
             return translate_chapter_html(

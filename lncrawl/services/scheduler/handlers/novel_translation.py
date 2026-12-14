@@ -29,7 +29,7 @@ class NovelTranslationHandler(BatchHandler):
             self._set_running()
 
         novel = ctx.novels.get(novel_id)
-        ctx.translator.translate_novel(novel, language, self.signal)
+        ctx.translator.translate_novel(novel, language, self.signal, job_id=self.job.id)
         # One scan for the whole novel, after its chapters are written.
         refresh_stale_scan(self.job, [])
 

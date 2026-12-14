@@ -1192,6 +1192,7 @@ class JobService:
         skip_job_ids: Iterable[str] = [],
         skip_user_ids: Iterable[str] = [],
         skip_domains: Iterable[str] = [],
+        skip_types: Iterable[JobType] = [],
     ) -> Optional[Job]:
         with ctx.db.session() as sess:
             stmt = sq.select(Job)
@@ -1233,6 +1234,9 @@ class JobService:
                         sq.col(Job.domain).not_in(skip_domains),
                     )
                 )
+
+            if skip_types:
+                stmt = stmt.where(sq.col(Job.type).not_in(skip_types))
 
             if artifact is not None:
                 if artifact:

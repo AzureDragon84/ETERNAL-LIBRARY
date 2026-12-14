@@ -1,5 +1,6 @@
 """Pool-level total timeout and quota-reset messages."""
 
+import threading
 import time
 import unittest
 
@@ -10,6 +11,7 @@ from lncrawl.services.llm.gemini import (
     RateLimitedError,
 )
 from lncrawl.services.llm.pool import KeyPool, TaskLimits
+from lncrawl.services.llm.slots import RequestSlots
 
 _MODEL = "test-model"
 _LIMITS = TaskLimits(
@@ -35,6 +37,52 @@ def _pool(sender=None):
         model_limits_for=lambda model: _LIMITS,
         sender=sender or (lambda *args, **kwargs: ChatResult(text="ok", model=_MODEL)),
     )
+
+
+class SlotGateTest(unittest.TestCase):
+    def test_one_slot_allows_one_send_at_a_time(self):
+        running = 0
+        peak = 0
+        lock = threading.Lock()
+        release = threading.Event()
+
+        def sender(*args, **kwargs):
+            nonlocal running, peak
+            with lock:
+                running += 1
+                peak = max(peak, running)
+            release.wait(2.0)
+            with lock:
+                running -= 1
+            return ChatResult(text="ok", model=_MODEL)
+
+        pool = _pool(sender)
+        pool.slots = RequestSlots()
+        pool.capacity_for = lambda: 1
+        threads = [
+            threading.Thread(target=pool.generate, args=("translate", "system", "prompt"))
+            for _ in range(2)
+        ]
+        for thread in threads:
+            thread.start()
+        time.sleep(0.3)
+        self.assertEqual(peak, 1, "the second send must wait for the slot")
+        release.set()
+        for thread in threads:
+            thread.join(5)
+        self.assertEqual(peak, 1)
+        self.assertEqual(pool.slots.snapshot()["in_flight"], 0)
+
+    def test_a_failed_send_gives_the_slot_back(self):
+        def broken(*args, **kwargs):
+            raise ProviderError("boom")
+
+        pool = _pool(broken)
+        pool.slots = RequestSlots()
+        pool.capacity_for = lambda: 1
+        with self.assertRaises(LLMError):
+            pool.generate("translate", "system", "prompt", max_wait=0)
+        self.assertEqual(pool.slots.snapshot()["in_flight"], 0)
 
 
 def _bucket(pool):

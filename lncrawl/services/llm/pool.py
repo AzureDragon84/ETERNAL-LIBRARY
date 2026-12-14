@@ -44,7 +44,7 @@ from .gemini import (
     estimate_tokens,
     generate as gemini_generate,
 )
-from .keys import KeyStore, mask
+from .keys import KeyStore, mask, until_epoch
 from .ledger import Ledger
 
 logger = logging.getLogger(__name__)
@@ -74,14 +74,22 @@ def _human_wait(seconds: float) -> str:
     return f"{seconds:.0f}s"
 
 
+def _next_reset(now: Optional[datetime] = None) -> datetime:
+    """The Pacific midnight when the daily quotas reset."""
+    moment = now or datetime.now(_PACIFIC)
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    local = moment.astimezone(_PACIFIC)
+    return (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+
+
 def _quota_reset_seconds(now: Optional[datetime] = None) -> float:
     """Seconds until the Pacific day rolls over, when daily quotas reset."""
     moment = now or datetime.now(_PACIFIC)
     if moment.tzinfo is None:
         moment = moment.replace(tzinfo=timezone.utc)
     local = moment.astimezone(_PACIFIC)
-    reset = (local + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
-    return max(0.0, (reset - local).total_seconds())
+    return max(0.0, (_next_reset(local) - local).total_seconds())
 
 
 def _quota_message(model: str) -> str:
@@ -243,9 +251,18 @@ class _Unit:
         self.keys = keys
         self.buckets: Dict[str, _Bucket] = {}
         self.cursor = 0
+        self.disable_at = {key["name"]: until_epoch(key.get("disabled_until")) for key in keys}
 
-    def usable(self, bad: Set[str]) -> bool:
-        return any(key["name"] not in bad for key in self.keys)
+    def usable(
+        self, bad: Set[str], paused: Dict[str, float], now: Optional[float] = None
+    ) -> bool:
+        moment = time.time() if now is None else now
+        return any(
+            key["name"] not in bad
+            and self.disable_at.get(key["name"], 0.0) <= moment
+            and paused.get(key["name"], 0.0) <= moment
+            for key in self.keys
+        )
 
     def next_key(self) -> Dict[str, str]:
         key = self.keys[self.cursor % len(self.keys)]
@@ -261,8 +278,14 @@ class KeyPool:
         ledger: Optional[Ledger] = None,
         sender: Optional[Callable[..., ChatResult]] = None,
         model_limits_for: Optional[Callable[[str], TaskLimits]] = None,
+        slots: Optional[Any] = None,
+        capacity_for: Optional[Callable[[], int]] = None,
     ) -> None:
         self.store = store
+        # Shared request slots. A send holds one slot and nothing else does, so
+        # waiting for a quota window never keeps a slot.
+        self.slots = slots
+        self.capacity_for = capacity_for
         self.limits_for = limits_for
         self.ledger = ledger
         self.sender = sender or gemini_generate
@@ -270,7 +293,11 @@ class KeyPool:
         self.lock = threading.RLock()
         self._units: Optional[List[_Unit]] = None
         self._bad: Set[str] = set()
+        # Keys of a project with no quota, with the time their pause ends.
+        self._paused: Dict[str, float] = {}
         self._maintained = False
+        # When to read the key file again for a project whose pause has ended.
+        self._resume_at = 0.0
         # Round-robin position over the projects, so back-to-back requests do
         # not all land on the first project's quota.
         self._cursor = 0
@@ -279,7 +306,6 @@ class KeyPool:
     def reload(self) -> None:
         with self.lock:
             self._units = None
-
     def _load_units(self) -> List[_Unit]:
         # Build under the lock: two workers racing here would each get their own
         # `_Unit`/`_Bucket` objects and jointly overspend the project's minute.
@@ -347,7 +373,62 @@ class KeyPool:
         unit.buckets[model] = bucket
         return bucket
 
+    def _resume_due_projects(self) -> None:
+        """Take back the keys whose quota pause has ended.
+
+        A paused project answered with a zero per-region quota. The pause ends
+        at the Pacific daily reset; the check runs at most once a minute so a
+        request never pays for a key-file read it does not need.
+        """
+        now = time.time()
+        if now < self._resume_at:
+            return
+        self._resume_at = now + 60.0
+        with self.lock:
+            self._paused = {name: at for name, at in self._paused.items() if at > now}
+        try:
+            resumed = self.store.enable_due()
+        except Exception:
+            logger.debug("Could not resume paused keys", exc_info=True)
+            return
+        if resumed:
+            logger.info("llm keys resumed after the daily reset: %s", ", ".join(resumed))
+            self.reload()
+
+    def _pause_project(self, unit: _Unit, error: Exception) -> None:
+        """Stop asking a project that answered with a zero quota.
+
+        The pause is held here and saved in the key file, so neither the retry
+        loop nor a restart asks the project again before the daily reset.
+        """
+        until = _next_reset()
+        with self.lock:
+            for key in unit.keys:
+                self._paused[key["name"]] = until.timestamp()
+        try:
+            paused = self.store.disable_project(unit.project, until, str(error)[:160])
+        except Exception:
+            logger.debug("Could not save the pause of %s", unit.project, exc_info=True)
+            return
+        if paused:
+            logger.warning(
+                "llm project %s has no quota; %d key(s) paused until the Pacific reset: %s",
+                unit.project,
+                len(paused),
+                error,
+            )
+
     # ------------------------------------------------------------------ #
+    def _slot_capacity(self) -> int:
+        """How many requests may run at once, read at each send."""
+        if self.capacity_for is None:
+            return 1
+        try:
+            return max(1, int(self.capacity_for()))
+        except Exception:
+            logger.debug("Could not read the request slot capacity", exc_info=True)
+            return 1
+
     def generate(
         self,
         task: str,
@@ -407,6 +488,7 @@ class KeyPool:
             if deadline is not None and time.monotonic() >= deadline:
                 raise LLMError(_timeout_message(float(timeout or 0)))
 
+            self._resume_due_projects()
             units = self._load_units()
             if not units:
                 raise LLMError(
@@ -420,7 +502,7 @@ class KeyPool:
 
             with self.lock:
                 now = time.monotonic()
-                usable = [unit for unit in units if unit.usable(self._bad)]
+                usable = [unit for unit in units if unit.usable(self._bad, self._paused, now)]
                 # Start at the project after the last one used. Requests on
                 # different workers then land on different projects, which
                 # spreads the load over every key instead of filling p1.
@@ -449,6 +531,12 @@ class KeyPool:
 
             if picked is None:
                 if not usable:
+                    moment = time.time()
+                    parked = any(at > moment for at in self._paused.values()) or any(
+                        at > moment for unit in units for at in unit.disable_at.values()
+                    )
+                    if parked:
+                        raise RateLimitedError(_quota_message(limits.model))
                     raise LLMError("Every API key was rejected; add a working key")
                 if wait == math.inf:
                     if oversize:
@@ -515,28 +603,42 @@ class KeyPool:
             if deadline is not None:
                 attempt_timeout = max(1.0, min(limits.timeout, deadline - time.monotonic()))
             try:
-                result = self.sender(
-                    entry["key"],
-                    limits.model,
-                    system,
-                    prompt,
-                    max_tokens=int(max_tokens or limits.max_output_tokens),
-                    temperature=float(
-                        temperature if temperature is not None else limits.temperature
-                    ),
-                    timeout=attempt_timeout,
-                )
+                gate = self.slots
+                if gate is not None:
+                    gate.acquire(self._slot_capacity(), task, signal)
+                try:
+                    result = self.sender(
+                        entry["key"],
+                        limits.model,
+                        system,
+                        prompt,
+                        max_tokens=int(max_tokens or limits.max_output_tokens),
+                        temperature=float(
+                            temperature if temperature is not None else limits.temperature
+                        ),
+                        timeout=attempt_timeout,
+                    )
+                finally:
+                    if gate is not None:
+                        gate.release(task)
             except QuotaError as error:
                 last_error = error
                 fail("QuotaError")
+                # A zero limit for this project and region cannot open again
+                # before the daily reset. Park the project for the rest of the
+                # day instead of asking it again every minute.
+                cooldown = _quota_reset_seconds() if error.permanent else error.retry_after
                 with self.lock:
-                    bucket.cool_down(error.retry_after)
-                logger.info(
-                    "llm quota on %s (%s); retry after %.0fs",
-                    entry["name"],
-                    limits.model,
-                    error.retry_after,
-                )
+                    bucket.cool_down(cooldown)
+                if error.permanent:
+                    self._pause_project(unit, error)
+                else:
+                    logger.info(
+                        "llm quota on %s (%s); retry after %.0fs",
+                        entry["name"],
+                        limits.model,
+                        error.retry_after,
+                    )
                 # A 429 is not a broken key: Google is only asking us to wait.
                 # It must not spend the attempt budget, or a batch dies in the
                 # cooldown instead of waiting for the reset.
@@ -631,7 +733,11 @@ class KeyPool:
                                 {
                                     "name": item["name"],
                                     "key": mask(item["key"]),
-                                    "disabled": item["name"] in self._bad,
+                                    "disabled": item["name"] in self._bad
+                                    or until_epoch(item.get("disabled_until")) > time.time()
+                                    or self._paused.get(item["name"], 0.0) > time.time(),
+                                    "disabled_until": item.get("disabled_until") or "",
+                                    "note": item.get("note") or "",
                                 }
                                 for item in unit.keys
                             ],

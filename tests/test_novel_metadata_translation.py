@@ -41,7 +41,7 @@ class NovelMetadataTranslationTest(unittest.TestCase):
         self.service = TranslationService()
         self.calls = []
 
-        def fake_text(value, signal, source, target):
+        def fake_text(value, signal, source, target, meta=None):
             self.calls.append(value)
             if "紫霄" in value or "新简介" in value:
                 return f"<p>EN({value})</p>"
@@ -147,13 +147,10 @@ class NovelMetadataTranslationTest(unittest.TestCase):
 
 
 class MetadataRefreshQueueTest(unittest.TestCase):
-    def test_every_translation_language_is_queued(self) -> None:
-        names = ("novels", "users", "jobs")
+    def _queue(self, novel):
+        names = ("users", "jobs")
         restore = {name: ctx.__dict__.get(name, _MISSING) for name in names}
         queued = []
-        ctx.__dict__["novels"] = SimpleNamespace(
-            list_translation_languages=lambda _novel_id: ["en", "es"]
-        )
         ctx.__dict__["users"] = SimpleNamespace(get=lambda user_id: SimpleNamespace(id=user_id))
         ctx.__dict__["jobs"] = SimpleNamespace(
             translate_novel=lambda user, novel_id, language: queued.append(
@@ -161,18 +158,22 @@ class MetadataRefreshQueueTest(unittest.TestCase):
             )
         )
         try:
-            CrawlerService()._queue_metadata_refresh("USER1", SimpleNamespace(id="NOVEL1"))
+            CrawlerService()._queue_metadata_refresh("USER1", novel)
         finally:
             for name, value in restore.items():
                 if value is _MISSING:
                     ctx.__dict__.pop(name, None)
                 else:
                     ctx.__dict__[name] = value
+        return queued
 
-        self.assertEqual(
-            queued,
-            [("USER1", "NOVEL1", "en"), ("USER1", "NOVEL1", "es")],
-        )
+    def test_english_is_queued_for_a_chinese_novel(self) -> None:
+        queued = self._queue(SimpleNamespace(id="NOVEL1", language="zh"))
+        self.assertEqual(queued, [("USER1", "NOVEL1", "en")])
+
+    def test_nothing_is_queued_for_an_english_novel(self) -> None:
+        queued = self._queue(SimpleNamespace(id="NOVEL1", language="en"))
+        self.assertEqual(queued, [])
 
 
 if __name__ == "__main__":

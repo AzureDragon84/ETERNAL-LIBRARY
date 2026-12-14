@@ -15,6 +15,7 @@ from .gemini import ChatResult, LLMError, RateLimitedError as RateLimitedError, 
 from .keys import KeyStore, mask
 from .ledger import LEDGER_WINDOWS, Ledger
 from .pool import KeyPool, TaskLimits, pacific_today
+from .slots import RequestSlots
 from .translate import ChunkCache, split_paragraphs  # noqa: F401  (re-exported for the smoke command)
 
 logger = logging.getLogger(__name__)
@@ -39,6 +40,11 @@ def _empty_bucket(project: str, model: str, limits: Optional[TaskLimits]) -> Dic
 
 
 class LLMService:
+    def __init__(self) -> None:
+        # One slot queue per service; `ctx.llm` is one cached instance, so every
+        # handler shares it. A soft restart builds a new one with clean counters.
+        self._slots = RequestSlots()
+
     @cached_property
     def store(self) -> KeyStore:
         return KeyStore(ctx.config.app.app_dir / "llm" / "keys.json")
@@ -58,6 +64,8 @@ class LLMService:
             self.limits,
             ledger=self.ledger_store,
             model_limits_for=self.model_limits,
+            slots=self._slots,
+            capacity_for=self.workers,
         )
 
     # ------------------------------------------------------------------ #
@@ -136,6 +144,10 @@ class LLMService:
             timeout=cfg.request_timeout,
         )
 
+    def in_flight(self) -> Dict[str, Any]:
+        """Read-only count of the model requests that are running now."""
+        return self._slots.snapshot()
+
     def generate(
         self,
         task: str,
@@ -163,6 +175,8 @@ class LLMService:
                 model=f"fake-{chosen_model}",
                 max_tokens=max_tokens or limits.max_output_tokens,
             )
+        # The pool takes one shared slot per send. Waiting for a quota window
+        # happens without a slot, so a stalled request cannot block the queue.
         return self.pool.generate(
             task,
             system,

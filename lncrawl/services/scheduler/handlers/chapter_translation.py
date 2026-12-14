@@ -33,6 +33,7 @@ class ChapterTranslationHandler(BaseHandler):
                 signal=self.signal,
                 allow_oversize_split=bool(self.job.extra.get("allow_oversize_split")),
                 model=self.job.extra.get("model") or None,
+                job_id=self.job.id,
             )
         except ChapterTooLarge as error:
             raise HandlerException(str(error)) from error

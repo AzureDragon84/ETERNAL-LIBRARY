@@ -10,6 +10,7 @@ permissions. Nothing in this module logs a key.
 
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
@@ -51,6 +52,26 @@ def mask(key: str) -> str:
     if len(key) <= 12:
         return "*" * len(key)
     return f"{key[:6]}…{key[-4:]}"
+
+
+def parse_until(value: Any) -> Optional[datetime]:
+    """Read a stored pause deadline, or None when it is unset or invalid."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def until_epoch(value: Any) -> float:
+    """Epoch seconds of a stored pause deadline; 0 when the key is not paused."""
+    moment = parse_until(value)
+    return moment.timestamp() if moment else 0.0
 
 
 def parse_key_lines(text: str) -> Dict[str, Any]:
@@ -129,6 +150,8 @@ class KeyStore:
                         "name": name,
                         "key": str(item["key"]),
                         "project": str(item.get("project") or name),
+                        "disabled_until": str(item.get("disabled_until") or ""),
+                        "note": str(item.get("note") or ""),
                     }
                 )
         return entries
@@ -161,6 +184,8 @@ class KeyStore:
                 "project": item["project"],
                 "key": mask(item["key"]),
                 "source": "env" if item["name"] in env_names else "file",
+                "disabled_until": item.get("disabled_until") or "",
+                "note": item.get("note") or "",
             }
             for item in entries
         ]
@@ -214,6 +239,44 @@ class KeyStore:
             "invalid": parsed["invalid"],
             "total": total,
         }
+
+    def disable_project(self, project: str, until: datetime, note: str = "") -> List[str]:
+        """Pause every stored key of a project until `until`; returns the names.
+
+        A project with a zero per-region quota refuses every request, so a pause
+        saves the retries. The pause is kept in the file so a restart and the
+        dashboard see it too.
+        """
+        stamp = until.astimezone(timezone.utc).isoformat(timespec="seconds")
+        with self._lock:
+            entries = self._load()
+            paused: List[str] = []
+            for item in entries:
+                if item.get("project") != project:
+                    continue
+                item["disabled_until"] = stamp
+                item["note"] = note
+                paused.append(item["name"])
+            if paused:
+                self._save(entries)
+            return paused
+
+    def enable_due(self, now: Optional[datetime] = None) -> List[str]:
+        """Clear the pause of every key whose deadline has passed."""
+        moment = (now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+        with self._lock:
+            entries = self._load()
+            resumed: List[str] = []
+            for item in entries:
+                until = parse_until(item.get("disabled_until"))
+                if until is None or until > moment:
+                    continue
+                item["disabled_until"] = ""
+                item["note"] = ""
+                resumed.append(item["name"])
+            if resumed:
+                self._save(entries)
+            return resumed
 
     def remove(self, name: str) -> bool:
         with self._lock:

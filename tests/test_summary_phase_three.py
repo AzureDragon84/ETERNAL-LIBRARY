@@ -59,12 +59,14 @@ class _Files:
 class _LLM:
     def __init__(self) -> None:
         self.prompts = []
+        self.calls = []
 
     def workers(self, limit=None):
         return 4
 
     def generate(self, kind, system, prompt, **kwargs):
         self.prompts.append(prompt)
+        self.calls.append(kwargs)
         return SimpleNamespace(text="### FILE: chapter_0001.txt\nA short summary.")
 
 
@@ -290,6 +292,15 @@ class SummaryPhaseThreeTest(unittest.TestCase):
         self.assertNotIn("Unused", prompt)
         self.assertIn("The chapter text is in Chinese. Write the summary in English.", prompt)
         self.assertTrue(self.files.exists(row.content_file))
+
+    def test_summary_request_names_its_job_novel_and_chapter(self) -> None:
+        summarize_group([CHAPTER_ID], "detailed", "en", job_id="JOB9")
+        self.assertTrue(self.llm.calls)
+        for call in self.llm.calls:
+            self.assertEqual(
+                (call.get("novel_id"), call.get("chapter_serial"), call.get("job_id")),
+                (NOVEL_ID, 1, "JOB9"),
+            )
 
     def test_summary_goes_stale_when_a_used_glossary_term_changes(self) -> None:
         result = summarize_group([CHAPTER_ID], "detailed", "en", job_id=None)

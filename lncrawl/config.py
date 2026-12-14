@@ -1282,6 +1282,82 @@ class CrawlerConfig(_Section):
         self._set("runner_concurrency", v)
 
     @property
+    def translation_jobs(self) -> int:
+        """Translation Jobs.
+
+        Most chapter translation jobs that may run at once. A type may go over this number
+        when a worker is free and no other type is waiting. Default is `8`.
+        """
+        return self._get("translation_jobs", 8)
+
+    @translation_jobs.setter
+    def translation_jobs(self, v: int) -> None:
+        self._set("translation_jobs", _at_least("translation_jobs", v, 0))
+
+    @property
+    def summary_jobs(self) -> int:
+        """Summary Jobs.
+
+        Most summary jobs that may run at once. Elastic, like every job limit. Default is `2`.
+        """
+        return self._get("summary_jobs", 2)
+
+    @summary_jobs.setter
+    def summary_jobs(self, v: int) -> None:
+        self._set("summary_jobs", _at_least("summary_jobs", v, 0))
+
+    @property
+    def glossary_jobs(self) -> int:
+        """Glossary Jobs.
+
+        Most glossary builds that may run at once. Elastic, like every job limit. Default is
+        `2`.
+        """
+        return self._get("glossary_jobs", 2)
+
+    @glossary_jobs.setter
+    def glossary_jobs(self, v: int) -> None:
+        self._set("glossary_jobs", _at_least("glossary_jobs", v, 0))
+
+    @property
+    def narration_jobs(self) -> int:
+        """Narration Jobs.
+
+        Most narration jobs that may run at once. Elastic, like every job limit. Default is `2`.
+        """
+        return self._get("narration_jobs", 2)
+
+    @narration_jobs.setter
+    def narration_jobs(self, v: int) -> None:
+        self._set("narration_jobs", _at_least("narration_jobs", v, 0))
+
+    @property
+    def crawl_jobs(self) -> int:
+        """Crawl Jobs.
+
+        Most source reading jobs that may run at once: novel, chapter, fetch and search. The
+        per-domain limit stays hard, so this is a soft ceiling. Default is `4`.
+        """
+        return self._get("crawl_jobs", 4)
+
+    @crawl_jobs.setter
+    def crawl_jobs(self, v: int) -> None:
+        self._set("crawl_jobs", _at_least("crawl_jobs", v, 0))
+
+    @property
+    def artifact_jobs(self) -> int:
+        """Artifact Jobs.
+
+        Most export and artifact jobs that may run at once. This one is a hard limit: one
+        writer, no exception. Default is `1`.
+        """
+        return self._get("artifact_jobs", 1)
+
+    @artifact_jobs.setter
+    def artifact_jobs(self, v: int) -> None:
+        self._set("artifact_jobs", _at_least("artifact_jobs", v, 1))
+
+    @property
     def runner_cooldown(self) -> int:
         """Runner Cooldown.
 

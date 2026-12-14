@@ -40,7 +40,7 @@ class VolumeTranslationHandler(BatchHandler):
             )
 
         volume = ctx.volumes.get(volume_id)
-        ctx.translator.translate_volume(volume, language, self.signal)
+        ctx.translator.translate_volume(volume, language, self.signal, job_id=self.job.id)
 
     def children_done(self) -> None:
         refresh_stale_scan(self.job, self.children)

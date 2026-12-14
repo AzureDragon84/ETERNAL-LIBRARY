@@ -159,16 +159,12 @@ class CrawlerService:
                 sess.merge(novel)
                 sess.commit()
 
-            if (
-                not created
-                and (
-                    novel.title,
-                    novel.authors or "",
-                    novel.synopsis or "",
-                    tuple(novel.tags or []),
-                )
-                != metadata_before
-            ):
+            if created or (
+                novel.title,
+                novel.authors or "",
+                novel.synopsis or "",
+                tuple(novel.tags or []),
+            ) != metadata_before:
                 self._queue_metadata_refresh(user_id, novel)
 
             # keep the recommendation title index in sync
@@ -192,14 +188,16 @@ class CrawlerService:
         return novel
 
     def _queue_metadata_refresh(self, user_id: str, novel: Novel) -> None:
-        """Refresh each stored metadata translation after a crawl changed it."""
-        languages = ctx.novels.list_translation_languages(novel.id)
-        if not languages:
+        """Queue the English metadata translation for a Chinese source novel.
+
+        Only Chinese to English is supported, same as the job queue.
+        Stored translations in other languages are left alone.
+        """
+        if (novel.language or "").lower() not in ("zh", "zh-cn", "zh-tw"):
             return
         try:
             user = ctx.users.get(user_id)
-            for language in languages:
-                ctx.jobs.translate_novel(user, novel.id, language)
+            ctx.jobs.translate_novel(user, novel.id, LanguageCode.english)
         except Exception as error:
             # The refresh is a convenience; a failed queue must not fail the crawl.
             logger.warning(f"Could not refresh translated metadata for {novel.id}: {error}")
