@@ -53,9 +53,9 @@ every crawler offline, asserts the delegation surface each base class promises, 
 crawler in `sources/_index.json` no longer loads. Run it after anything that touches `core/`,
 `lncrawl/templates/` or a batch of sources.
 
-**Tests:** `tests/` has a small `unittest` suite (41 tests across 5 files at the 2026-12-06
-count; the service/contract tests run without network or keys). Run it with
-`.venv/bin/python -m unittest discover -s tests -p 'test_*.py'`. `test.py` is still a
+**Tests:** `tests/` holds the `unittest` suite (36 files, 219 tests at the 2026-12-14 count;
+the service/contract tests run without network or keys). Run it with
+`python -m unittest discover -s tests -t tests -p 'test_*.py'`. `test.py` is still a
 scratchpad. After the suite, validate with lint and exercise the real thing, e.g.:
 
 ```bash

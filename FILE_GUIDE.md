@@ -32,6 +32,8 @@ group.
 | `pyproject.toml` | Package metadata, dependencies, optional extras and tool configuration. |
 | `run-local.sh` | Starts the server from this folder with a local `.venv`; keeps data in `.data/` by default. |
 | `setup_pyi.py` | PyInstaller build script for the desktop executable. |
+| `start-app.ps1` | Windows: starts the server from this folder with the local `.venv`, keeps data in `.data/`, and opens the browser named in `browser.txt` (or the first one it finds). |
+| `stop-app.ps1` | Windows: stops the server on port 8181 and any server started from this folder. |
 | `uv.lock` | Exact, reproducible Python dependency lock. |
 
 ## `.github/`
@@ -106,7 +108,11 @@ registry. `SOURCES.md` is the generated public list.
 | `test_data_bundle.py` | Portable data bundle creation and restore. |
 | `test_data_path_isolation.py` | `LNCRAWL_DATA_PATH` isolates test data. |
 | `test_glossary_*.py` | Glossary extraction, merge, review, revision, translation, resume and route behavior. |
+| `test_glossary_impact_cache.py` | Stored stale rows: a save, a delete and the startup backfill. |
+| `test_glossary_impact_scan.py` | The source-term scan helpers for one chapter. |
+| `test_glossary_progress.py` | Glossary job progress, batch writes and the retry rule. |
 | `test_image_job_cleanup.py` | Temporary image/job cleanup. |
+| `test_job_replay_cleanup.py` | A replay reuses the cached batches, and a delete leaves no orphan rows. |
 | `test_llm_keys.py` | LLM key handling and redaction. |
 | `test_llm_pool_limits.py` | LLM pool and concurrency limits. |
 | `test_novel_artifacts_access.py` | Token-gated artifact downloads. |
@@ -211,7 +217,7 @@ Subfolders:
 
 - `admin/`: admin settings and diagnostics.
 - `binder/`: EPUB/volume binding.
-- `jobs/`: job records, runners and cancellation.
+- `jobs/`: job records, runners, cancellation and the glossary batch cache.
 - `llm/`: LLM providers, routing and prompt handling.
 - `notifications/`: in-app and email notifications.
 - `scheduler/`: timed update and maintenance jobs.
@@ -221,7 +227,7 @@ Subfolders:
 
 | Path | Purpose |
 | --- | --- |
-| `lncrawl/dao/` | Database access objects and queries. |
+| `lncrawl/dao/` | Database access objects and queries, including the glossary tables in `chapter_glossary.py` and `glossary_batch.py`. |
 | `lncrawl/migrations/` | Alembic migration environment and versioned schema changes. |
 | `lncrawl/assets/` | Email templates, EPUB assets and other packaged files. |
 | `lncrawl/templates/` | HTML and email templates. |
@@ -357,6 +363,7 @@ Subfolders:
 - `lncrawl/server/web/assets/*.woff2`: reader/serif fonts packaged by Vite.
 - `lncrawl/server/web/icons/*`: copied PWA icons.
 - `.data/`, `.venv/`, `node_modules/`, `dist/`, `build/`, `logs/`, `__pycache__/`, `.env` and database files: local state, intentionally excluded from this copy.
+- `browser.txt`, `app-icon.ico` and `app-stop-icon.ico`: your own browser choice and shortcut icons; git ignores them.
 - `ui/src/api/schema.d.ts`: generated API types; regenerate with the UI script.
 
 ## Defaults that matter
@@ -377,3 +384,7 @@ uv sync --all-extras --all-groups
 `run-local.sh` uses the local `.venv` and `./.data`. For verification in this
 workspace, the existing project virtual environment was used with a copied data
 folder, so this clean copy did not need a second environment.
+
+On Windows, `start-app.ps1` starts the same server from this folder and opens the
+browser named in `browser.txt`; `stop-app.ps1` stops it. Both work without an
+administrator account.

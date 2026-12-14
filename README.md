@@ -164,6 +164,10 @@ network, with accounts — the same thing the Docker image starts.
 Saving a novel to a **Library** is what makes the next update cheap: re-download fetches only
 the chapters that appeared since.
 
+From a checkout of this repository, `run-local.sh` starts the server with the local `.venv`
+and keeps its data in `.data/`. On Windows, `start-app.ps1` does the same and opens the
+browser named in `browser.txt` — or the first browser it finds — and `stop-app.ps1` stops it.
+
 ## The command line
 
 ```bash
