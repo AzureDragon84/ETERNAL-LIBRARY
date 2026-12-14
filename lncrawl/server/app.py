@@ -25,6 +25,20 @@ web_dir = (Path(__file__).parent / "web").absolute()
 logger = logging.getLogger(__name__)
 
 
+def _backfill_glossary_stale() -> None:
+    """Store the stale-term scan for glossaries written before it existed.
+
+    The glossary page reads stored rows only, so an old glossary needs its
+    first scan. Idempotent, and skipped once every chapter has a row.
+    """
+    try:
+        count = ctx.novels.backfill_glossary_stale()
+        if count:
+            logger.info("Scanned %d glossaries for stale chapters", count)
+    except Exception:
+        logger.exception("Glossary stale scan backfill failed")
+
+
 def _backfill_novel_slugs() -> None:
     """Give novels created before slugs existed one, off the startup path.
 
@@ -51,6 +65,11 @@ async def lifespan(_app: FastAPI):
         threading.Thread(
             target=_backfill_novel_slugs,
             name="novel-slug-backfill",
+            daemon=True,
+        ).start()
+        threading.Thread(
+            target=_backfill_glossary_stale,
+            name="glossary-stale-backfill",
             daemon=True,
         ).start()
         yield

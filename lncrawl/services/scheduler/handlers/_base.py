@@ -16,6 +16,27 @@ from ....utils.time_utils import current_timestamp
 # ------------------------------------------------------------------ #
 #                           Request Handler                          #
 # ------------------------------------------------------------------ #
+def refresh_stale_scan(job: Job, children: List[Job]) -> None:
+    """Rescan one novel's stale terms when its translation job ends.
+
+    The scan reads chapter files, so it runs once per job and never on a page
+    load. A batch parent carries no novel of its own, so its first child names
+    it. A failed scan must not fail a finished translation: the next glossary
+    save or the next job rebuilds it.
+    """
+    novel_id = job.extra.get("novel_id") or next(
+        (child.extra.get("novel_id") for child in children if child.extra.get("novel_id")),
+        None,
+    )
+    language = job.extra.get("language")
+    if not novel_id or not language:
+        return
+    try:
+        ctx.novels.refresh_glossary_stale(str(novel_id), str(language))
+    except Exception:
+        ctx.logger.warn(f"Could not refresh the stale scan of {novel_id}", exc_info=True)
+
+
 class HandlerException(Exception):
     def __init__(self, message: str) -> None:
         self.message = message
@@ -42,7 +63,22 @@ class BaseHandler(ABC):
 
     def process(self) -> bool:
         self._log_entry()
-        return self._guarded(self._set_success)
+        return self._guarded(self._finish)
+
+    def success_blocker(self) -> Optional[str]:
+        """Why this run must not report success, or None when it may.
+
+        `run()` returning is not proof that the work landed. A handler whose
+        result is a single write overrides this to refuse success until that
+        write is recorded, so a green job always means stored data.
+        """
+        return None
+
+    def _finish(self) -> bool:
+        blocker = self.success_blocker()
+        if blocker:
+            return self._set_failure(blocker)
+        return self._set_success()
 
     # ------------------------------------------------------------------ #
     #                               Helpers                              #
@@ -169,9 +205,14 @@ class BatchHandler(BaseHandler):
                 if not job.is_done:
                     break
             else:
+                self.children_done()
                 return self._set_success()
 
         return self._guarded(self._increment)
+
+    def children_done(self) -> None:
+        """Extra work once every child job is done. Does nothing by default."""
+        return
 
     def added_chapters(self) -> set:
         """Child chapter ids already created, starting a fresh batch once.

@@ -1,6 +1,11 @@
 from ....context import ctx
 from ....enums import JobType
-from ._base import AbortedException, BatchHandler, HandlerException
+from ._base import (
+    AbortedException,
+    BatchHandler,
+    HandlerException,
+    refresh_stale_scan,
+)
 
 
 class ChapterTranslationBatchHandler(BatchHandler):
@@ -39,3 +44,6 @@ class ChapterTranslationBatchHandler(BatchHandler):
                 allow_oversize_split=bool(self.job.extra.get("allow_oversize_split")),
                 model=self.job.extra.get("model") or None,
             )
+
+    def children_done(self) -> None:
+        refresh_stale_scan(self.job, self.children)

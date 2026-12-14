@@ -361,4 +361,6 @@ class TranslationService:
             sess.commit()
 
         ctx.files.save_text(content_file, translated)
+        # The stale scan runs once when the translation job ends, not here:
+        # one rescan per chapter would reload every map for every chapter.
         return {"parts": parts, "skipped": False}

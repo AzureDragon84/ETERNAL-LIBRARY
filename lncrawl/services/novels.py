@@ -1,7 +1,7 @@
 from collections import Counter
 import logging
 import shutil
-from typing import Any, Dict, Iterable, List, Optional, Tuple, cast
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple, Union, cast
 
 import sqlmodel as sq
 
@@ -9,6 +9,7 @@ from ..context import ctx
 from ..dao import (
     Artifact,
     Chapter,
+    ChapterGlossaryStale,
     ChapterSummary,
     ChapterTranslation,
     LanguageCode,
@@ -40,6 +41,46 @@ MAX_GLOSSARY_TERMS = 20_000
 MAX_GLOSSARY_SOURCE = 100
 MAX_GLOSSARY_TARGET = 200
 
+# A general word that arrived later rarely spoils a chapter. A name, a place or
+# an item does, because the reader sees the old rendering beside the new one.
+GENERIC_TERM_TYPES = frozenset({"concept", "other"})
+
+
+def _language_value(language: Optional[Union[LanguageCode, str]]) -> str:
+    """A target language as a plain code, from an enum, a string or the config."""
+    if isinstance(language, LanguageCode):
+        return language.value
+    return str(language or ctx.config.translator.target_language or "en")
+
+
+def _language_entry(maps: Dict[str, Any], language: str, default: Any) -> Any:
+    """A language's map, or its base code's map when only that one exists."""
+    if language in maps:
+        return maps[language]
+    return maps.get(language.split("-")[0], default)
+
+
+def _chapter_text(novel_id: str, serial: int) -> Optional[str]:
+    """The stored source text of one chapter, or None when it is not readable."""
+    path = Chapter.content_path(novel_id, serial)
+    try:
+        if not ctx.files.exists(path):
+            return None
+        return html_to_text(ctx.files.load_text(path))
+    except Exception:
+        return None
+
+
+def _translated_text(translation: ChapterTranslation) -> Optional[str]:
+    """The stored translation of one chapter, or None when it is not readable."""
+    try:
+        path = translation.content_file
+        if not ctx.files.exists(path):
+            return None
+        return html_to_text(ctx.files.load_text(path))
+    except Exception:
+        return None
+
 
 def _display_novel(novel: Novel, translation: Optional[NovelTranslation]) -> Novel:
     """A response-only copy with a stored translation's metadata."""
@@ -61,6 +102,45 @@ def _display_novel(novel: Novel, translation: Optional[NovelTranslation]) -> Nov
             "tags": tags or novel.tags,
         }
     )
+
+
+def new_terms_in_text(
+    text: str,
+    versions: Dict[str, int],
+    used: Dict[str, int],
+    types: Optional[Dict[str, str]] = None,
+) -> List[str]:
+    """Named terms this chapter holds that its translation never recorded.
+
+    A term added after a chapter was translated has no version on that
+    translation, so the version check cannot see it. The text can. General
+    words are dropped, because almost every chapter holds many of them.
+    """
+    known = types or {}
+    return [
+        term
+        for term in versions
+        if term not in used and term in text and known.get(term) not in GENERIC_TERM_TYPES
+    ]
+
+
+def missing_renderings(
+    terms: List[str],
+    renderings: Dict[str, str],
+    translated: str,
+) -> List[str]:
+    """The terms whose saved rendering the translation does not use yet.
+
+    When the translation already says the word, a re-run changes nothing.
+    """
+    text = translated.casefold()
+    kept: List[str] = []
+    for term in terms:
+        rendering = (renderings.get(term) or "").strip()
+        if rendering and rendering.casefold() in text:
+            continue
+        kept.append(term)
+    return kept
 
 
 class NovelService:
@@ -562,6 +642,8 @@ class NovelService:
                     )
                 )
             sess.commit()
+        # The page reads the stored scan, so keep it in step with the terms.
+        self.refresh_glossary_stale(novel_id, language)
         return cleaned
 
     def export_glossary(
@@ -1188,75 +1270,303 @@ class NovelService:
         novel_id: str,
         language: Optional[LanguageCode] = None,
     ) -> Dict[str, Any]:
-        """Translated chapters that used a term version no longer current."""
+        """Translated chapters that need a new translation, from stored rows.
+
+        The scan runs when a translation job or a glossary save ends. This
+        read touches the database only, and skips the clean chapters.
+        """
         target = language or LanguageCode(ctx.config.translator.target_language or "en")
         codes = language_codes(target.value)
         with ctx.db.session() as sess:
-            glossary_rows = sess.exec(
-                sq.select(NovelGlossary).where(
-                    sq.col(NovelGlossary.novel_id) == novel_id,
-                    sq.col(NovelGlossary.language).in_(codes),
+            rows = sess.exec(
+                sq.select(ChapterGlossaryStale)
+                .where(
+                    sq.col(ChapterGlossaryStale.novel_id) == novel_id,
+                    sq.col(ChapterGlossaryStale.language).in_(codes),
                 )
+                .order_by(sq.col(ChapterGlossaryStale.chapter_serial))
             ).all()
+
+        chapters: List[Dict[str, Any]] = []
+        seen: Set[int] = set()
+        for row in rows:
+            terms = [item for item in (row.terms or []) if isinstance(item, dict)]
+            if not terms or row.chapter_serial in seen:
+                continue
+            seen.add(row.chapter_serial)
+            chapters.append(
+                {
+                    "id": row.chapter_id,
+                    "serial": row.chapter_serial,
+                    "title": row.title,
+                    "terms": terms,
+                }
+            )
+        return {
+            "language": target.value,
+            "total": len(chapters),
+            "terms": sorted(
+                {item.get("source") for chapter in chapters for item in chapter["terms"]}
+            ),
+            "chapters": chapters,
+        }
+
+    def _impact_maps(self, sess, novel_id: str, codes: List[str]) -> Tuple[Dict, Dict, Dict, Dict]:
+        """The term maps and chapter titles a scan of this novel needs."""
+        glossary_rows = sess.exec(
+            sq.select(NovelGlossary).where(
+                sq.col(NovelGlossary.novel_id) == novel_id,
+                sq.col(NovelGlossary.language).in_(codes),
+            )
+        ).all()
+        chapter_rows = sess.exec(
+            sq.select(Chapter.id, Chapter.serial, Chapter.title).where(
+                sq.col(Chapter.novel_id) == novel_id
+            )
+        ).all()
+        version_maps = {
+            entry.language: glossary_service.live_versions(dict(entry.terms), entry.extra)
+            for entry in glossary_rows
+        }
+        type_maps = {
+            entry.language: {
+                str(term): str(detail.get("type") or "")
+                for term, detail in ((entry.extra or {}).get("details") or {}).items()
+                if isinstance(detail, dict)
+            }
+            for entry in glossary_rows
+        }
+        render_maps = {
+            entry.language: {str(term): str(en) for term, en in (entry.terms or {}).items()}
+            for entry in glossary_rows
+        }
+        chapters_by_serial = {
+            serial: (chapter_id, title) for chapter_id, serial, title in chapter_rows
+        }
+        return version_maps, type_maps, render_maps, chapters_by_serial
+
+    def _stale_entry(
+        self,
+        translation: ChapterTranslation,
+        found: Tuple[str, str],
+        versions: Dict[str, int],
+        types: Dict[str, str],
+        used: Dict[str, int],
+        present: Iterable[str],
+        covered: Dict[str, int],
+    ) -> Dict[str, Any]:
+        """One chapter's row, from the source terms already stored for it.
+
+        No file is read here, so a glossary save answers from the database.
+        """
+        terms: List[Dict[str, Any]] = list(glossary_service.stale_used(used, versions))
+        seen: Set[str] = {item["source"] for item in terms}
+        for term in present:
+            if term in used or term in seen or term not in versions:
+                continue
+            if types.get(term) in GENERIC_TERM_TYPES:
+                continue
+            # The translation already says this rendering, and the rendering
+            # has not changed since: a re-run would write the same words.
+            if covered.get(term) == versions[term]:
+                continue
+            seen.add(term)
+            terms.append({"source": term, "used": 0, "current": versions[term]})
+        chapter_id, title = found
+        return {
+            "id": chapter_id,
+            "serial": translation.chapter_serial,
+            "title": translation.chapter_title or title,
+            "terms": terms,
+            "source_terms": [str(term) for term in present],
+            "covered": covered,
+        }
+
+    def _scan_chapter(
+        self,
+        novel_id: str,
+        translation: ChapterTranslation,
+        maps: Tuple[Dict, Dict, Dict, Dict],
+    ) -> Optional[Dict[str, Any]]:
+        """Read one chapter's files and keep the terms its source holds.
+
+        The source terms stay valid until the chapter is fetched again, so a
+        later save does not need the file.
+        """
+        version_maps, type_maps, render_maps, chapters_by_serial = maps
+        found = chapters_by_serial.get(translation.chapter_serial)
+        if not found:
+            return None
+        # A chapter with no readable file still reports the terms its
+        # translation used; the source terms stay empty until it is read.
+        text = _chapter_text(novel_id, translation.chapter_serial) or ""
+        versions = _language_entry(version_maps, translation.language, {})
+        types = _language_entry(type_maps, translation.language, {})
+        renderings = _language_entry(render_maps, translation.language, {})
+        used = glossary_service.used_versions(translation.extra)
+        present = [term for term in versions if term in text] if text else []
+        candidates = new_terms_in_text(text, versions, used, types) if text else []
+        covered: Dict[str, int] = {}
+        if candidates:
+            # Read the translation only when a named term is a candidate.
+            translated = _translated_text(translation)
+            if translated:
+                missing = set(missing_renderings(candidates, renderings, translated))
+                covered = {term: versions[term] for term in candidates if term not in missing}
+        return self._stale_entry(translation, found, versions, types, used, present, covered)
+
+    def _recompute_chapter(
+        self,
+        row: ChapterGlossaryStale,
+        translation: ChapterTranslation,
+        maps: Tuple[Dict, Dict, Dict, Dict],
+    ) -> Dict[str, Any]:
+        """One stored row again, after the glossary changed. No file is read."""
+        version_maps, type_maps, _, chapters_by_serial = maps
+        versions = _language_entry(version_maps, translation.language, {})
+        types = _language_entry(type_maps, translation.language, {})
+        used = glossary_service.used_versions(translation.extra)
+        found = chapters_by_serial.get(translation.chapter_serial) or (
+            row.chapter_id,
+            row.title,
+        )
+        present = [str(term) for term in (row.source_terms or []) if str(term) in versions]
+        covered = {str(term): int(version) for term, version in (row.covered or {}).items()}
+        return self._stale_entry(translation, found, versions, types, used, present, covered)
+
+    def _store_stale(
+        self,
+        novel_id: str,
+        target: str,
+        codes: List[str],
+        chapters: List[Dict[str, Any]],
+    ) -> None:
+        """Replace the stored scan of one novel and language."""
+        with ctx.db.session() as sess:
+            sess.exec(
+                sq.delete(ChapterGlossaryStale).where(
+                    sq.col(ChapterGlossaryStale.novel_id) == novel_id,
+                    sq.col(ChapterGlossaryStale.language).in_(codes),
+                )
+            )
+            for chapter in chapters:
+                sess.add(
+                    ChapterGlossaryStale(
+                        novel_id=novel_id,
+                        chapter_serial=chapter["serial"],
+                        language=target,
+                        chapter_id=chapter["id"],
+                        title=chapter["title"] or "",
+                        terms=chapter["terms"],
+                        source_terms=chapter["source_terms"],
+                        covered=chapter["covered"],
+                        content_hash=chapter["content_hash"],
+                    )
+                )
+            sess.commit()
+
+    def clear_stale_chapter(self, novel_id: str, serial: int) -> None:
+        """Drop one chapter's stored scan after its source changed."""
+        with ctx.db.session() as sess:
+            sess.exec(
+                sq.delete(ChapterGlossaryStale).where(
+                    sq.col(ChapterGlossaryStale.novel_id) == novel_id,
+                    sq.col(ChapterGlossaryStale.chapter_serial) == serial,
+                )
+            )
+            sess.commit()
+
+    def refresh_glossary_stale(
+        self,
+        novel_id: str,
+        language: Optional[Union[LanguageCode, str]] = None,
+    ) -> int:
+        """Rescan every translated chapter and store its stale terms.
+
+        A finished translation job or a glossary save changes which terms are
+        new, so the scan runs there, once. Only a chapter whose translation
+        changed is read from disk; the other rows answer from the database.
+        Returns the number of chapters that need a new translation.
+        """
+        target = language_codes(_language_value(language))[0]
+        codes = language_codes(target)
+        with ctx.db.session() as sess:
+            maps = self._impact_maps(sess, novel_id, codes)
             translations = sess.exec(
                 sq.select(ChapterTranslation).where(
                     sq.col(ChapterTranslation.novel_id) == novel_id,
                     sq.col(ChapterTranslation.language).in_(codes),
                 )
             ).all()
-            chapter_rows = sess.exec(
-                sq.select(Chapter.id, Chapter.serial, Chapter.title).where(
-                    sq.col(Chapter.novel_id) == novel_id
+            rows = sess.exec(
+                sq.select(ChapterGlossaryStale).where(
+                    sq.col(ChapterGlossaryStale.novel_id) == novel_id,
+                    sq.col(ChapterGlossaryStale.language) == target,
                 )
             ).all()
+        stored = {row.chapter_serial: row for row in rows}
+        # One row per chapter. A chapter may hold a base-language translation
+        # and a region one; the exact target wins, as it did in the old scan.
+        best: Dict[int, ChapterTranslation] = {}
+        for translation in sorted(
+            translations, key=lambda item: (item.language != target, item.chapter_serial)
+        ):
+            if translation.is_available:
+                best.setdefault(translation.chapter_serial, translation)
+        entries: List[Dict[str, Any]] = []
+        for serial in sorted(best):
+            translation = best[serial]
+            content_hash = translation.content_hash or ""
+            row = stored.get(translation.chapter_serial)
+            if row and row.content_hash and row.content_hash == content_hash:
+                entry = self._recompute_chapter(row, translation, maps)
+            else:
+                entry = self._scan_chapter(novel_id, translation, maps)
+            if not entry:
+                continue
+            entry["content_hash"] = content_hash
+            entries.append(entry)
+        self._store_stale(novel_id, target, codes, entries)
+        return sum(1 for entry in entries if entry["terms"])
 
-        version_maps = {
-            entry.language: glossary_service.live_versions(
-                dict(entry.terms),
-                entry.extra,
-            )
-            for entry in glossary_rows
-        }
-        chapters_by_serial = {
-            serial: (chapter_id, title) for chapter_id, serial, title in chapter_rows
-        }
-        stale_by_serial: Dict[int, Dict[str, Any]] = {}
+    def backfill_glossary_stale(self) -> int:
+        """Store a scan for every translated chapter that has none.
 
-        for translation in sorted(translations, key=lambda item: item.chapter_serial):
-            if not translation.is_available:
-                continue
-            versions = version_maps.get(translation.language)
-            if versions is None:
-                versions = version_maps.get(translation.language.split("-")[0]) or {}
-            used = glossary_service.used_versions(translation.extra)
-            changed = glossary_service.stale_used(used, versions)
-            if not changed:
-                continue
-            found = chapters_by_serial.get(translation.chapter_serial)
-            if not found:
-                continue
-            chapter_id, title = found
-            entry = stale_by_serial.get(translation.chapter_serial)
-            if entry is None:
-                entry = {
-                    "id": chapter_id,
-                    "serial": translation.chapter_serial,
-                    "title": translation.chapter_title or title,
-                    "terms": [],
+        A glossary from before this table cannot be trusted to an empty row
+        set, because the page reads rows only. A chapter already stored for its
+        current translation is skipped, so this is cheap after the first run.
+        """
+        filled = 0
+        with ctx.db.session() as sess:
+            glossaries = sess.exec(sq.select(NovelGlossary.novel_id, NovelGlossary.language)).all()
+        for novel_id, language in glossaries:
+            target = language_codes(str(language))[0]
+            codes = language_codes(target)
+            with ctx.db.session() as sess:
+                scanned = {
+                    (row.chapter_serial, row.content_hash)
+                    for row in sess.exec(
+                        sq.select(ChapterGlossaryStale).where(
+                            sq.col(ChapterGlossaryStale.novel_id) == novel_id,
+                            sq.col(ChapterGlossaryStale.language) == target,
+                        )
+                    ).all()
                 }
-                stale_by_serial[translation.chapter_serial] = entry
-            seen = {item["source"] for item in entry["terms"]}
-            entry["terms"].extend(item for item in changed if item["source"] not in seen)
-
-        stale_chapters = [stale_by_serial[serial] for serial in sorted(stale_by_serial)]
-        return {
-            "language": target.value,
-            "total": len(stale_chapters),
-            "terms": sorted(
-                {item["source"] for chapter in stale_chapters for item in chapter["terms"]}
-            ),
-            "chapters": stale_chapters,
-        }
+                translations = sess.exec(
+                    sq.select(ChapterTranslation).where(
+                        sq.col(ChapterTranslation.novel_id) == novel_id,
+                        sq.col(ChapterTranslation.language).in_(codes),
+                    )
+                ).all()
+            if all(
+                (item.chapter_serial, item.content_hash or "") in scanned
+                for item in translations
+                if item.is_available
+            ):
+                continue
+            self.refresh_glossary_stale(novel_id, language)
+            filled += 1
+        return filled
 
     def update_glossary_details(
         self,
@@ -1305,6 +1615,8 @@ class NovelService:
             row.extra = extra
             sess.add(row)
             sess.commit()
+        # A type or a rendering can change which chapters are stale.
+        self.refresh_glossary_stale(novel_id, language)
         return len(applied)
 
     def delete(self, novel_id: str, language: Optional[LanguageCode] = None) -> bool:
@@ -1334,6 +1646,7 @@ class NovelService:
             for model in (
                 Narration,
                 ChapterTranslation,
+                ChapterGlossaryStale,
                 ChapterSummary,
                 Chapter,
                 VolumeTranslation,
@@ -1402,6 +1715,7 @@ class NovelService:
                 Narration,
                 ChapterSummary,
                 ChapterTranslation,
+                ChapterGlossaryStale,
                 VolumeTranslation,
                 NovelTranslation,
                 NovelGlossary,

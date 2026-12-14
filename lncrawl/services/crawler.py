@@ -247,8 +247,11 @@ class CrawlerService:
             if not model.success or not body:
                 return self._chapter_came_back_empty(chapter, novel, crawler)
 
-            # save chapter content
+            # A re-fetch replaces the text an old scan was made from.
+            replaced = chapter.is_available
             ctx.files.save_text(chapter.content_file, body)
+            if replaced:
+                ctx.novels.clear_stale_chapter(novel.id, chapter.serial)
 
             # detect language from chapter (strong signal)
             language = ctx.translator.detect_language(body)

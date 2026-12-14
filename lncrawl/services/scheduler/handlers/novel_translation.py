@@ -1,6 +1,11 @@
 from ....context import ctx
 from ....enums import JobType, OutputFormat
-from ._base import AbortedException, BatchHandler, HandlerException
+from ._base import (
+    AbortedException,
+    BatchHandler,
+    HandlerException,
+    refresh_stale_scan,
+)
 
 
 class NovelTranslationHandler(BatchHandler):
@@ -25,6 +30,8 @@ class NovelTranslationHandler(BatchHandler):
 
         novel = ctx.novels.get(novel_id)
         ctx.translator.translate_novel(novel, language, self.signal)
+        # One scan for the whole novel, after its chapters are written.
+        refresh_stale_scan(self.job, [])
 
         if self.job.type != JobType.FULL_NOVEL_TRANSLATION:
             return
