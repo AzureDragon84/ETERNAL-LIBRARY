@@ -5,7 +5,7 @@ from threading import Event
 import sqlmodel as sq
 
 from ...context import ctx
-from ...dao import Artifact, Job, JobStatus, User, UserActivity, UserToken
+from ...dao import Artifact, GlossaryBatchCache, Job, JobStatus, User, UserActivity, UserToken
 from ...exceptions import AbortedException
 from ...utils.file_tools import folder_size, format_size
 from ...utils.time_utils import current_timestamp
@@ -141,6 +141,7 @@ class Scrubber:
                 )
             )
             sess.commit()
+            self._drop_orphan_batches()
 
         if len(job_ids) > 0:
             logger.info(f"Deleting {len(job_ids)} jobs")
@@ -148,6 +149,20 @@ class Scrubber:
                 if self.signal.is_set():
                     return
                 ctx.jobs.delete(job_id)
+
+    def _drop_orphan_batches(self) -> None:
+        """Remove glossary batches whose job no longer exists.
+
+        The foreign key covers a database that enforces it. SQLite does not, so
+        a sweep here also mops up rows left by a user or job delete.
+        """
+        with ctx.db.session() as sess:
+            sess.exec(
+                sq.delete(GlossaryBatchCache).where(
+                    sq.col(GlossaryBatchCache.job_id).notin_(sq.select(Job.id))
+                )
+            )
+            sess.commit()
 
     def cancel_long_jobs(self):
         now = current_timestamp()
